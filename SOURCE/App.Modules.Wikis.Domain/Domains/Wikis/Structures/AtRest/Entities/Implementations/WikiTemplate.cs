@@ -14,7 +14,7 @@ namespace App.Modules.Wikis.Domain.Domains.Wikis.Entities.Implementations
     /// the conventional <c>_templates/</c> namespace, so the same versioning,
     /// ACL, and rendering machinery applies to a template as to any page. This
     /// row is the structured, queryable projection of that template: the body
-    /// prose lives in a <see cref="WikiPageVersion"/> blob like any page, while
+    /// prose lives in an ordinary page body, while
     /// the section contract and binding live here so scaffolding and lint can
     /// reason about structure without re-parsing prose.
     /// </para>

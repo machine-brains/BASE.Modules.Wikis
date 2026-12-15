@@ -1,71 +1,51 @@
 using App.Modules.Sys.Shared.Domains.Persistence.Models.Implementations.Base;
 using App.Modules.Sys.Substrate.Domains.Models;
+using App.Modules.Sys.Substrate.Domains.Models.Enums;
+using App.Modules.Wikis.Domain.Domains.Wikis.Enums;
 
 namespace App.Modules.Wikis.Domain.Domains.Wikis.Entities.Implementations
 {
     /// <summary>
-    /// A <c>WikiPage</c> is the stable identity of a page within a
-    /// <see cref="Wiki"/>. It is deliberately thin: it owns the addressing
-    /// (the canonical <see cref="Path"/>) and points at the current published
-    /// version, but it carries <b>no body text</b>. All body content is
-    /// immutable and lives in <see cref="WikiPageVersion"/> rows (ADR-018
-    /// immutable-blob invariant), so "editing a page" never mutates this row's
-    /// content — it appends a new version and repoints
-    /// <see cref="CurrentVersionId"/>.
-    /// <para>
-    /// Addressing is DokuWiki-style: <see cref="Path"/> is the source of truth
-    /// (prefix = namespace, last segment = leaf). <see cref="Slug"/> is the
-    /// derived leaf and <see cref="ParentWikiPageFK"/> is an optional,
-    /// non-authoritative explicit parent link — ancestry and children are
-    /// derived from the path.
-    /// </para>
+    /// A <c>WikiPage</c> is one page of a <see cref="Wiki"/>: its address, its live (released) text and its
+    /// publishing state.
     /// </summary>
+    /// <remarks>
+    /// <para>
+    /// Objective: hold the page that readers see. History is not kept here: SQL Server temporal history records
+    /// every earlier state of this row (ADR-044 decision 2), so the page carries no version rows, no version
+    /// numbers and no pointer to a current version. The text is a column.
+    /// </para>
+    /// <para>
+    /// Constellation: <see cref="WikiPageDraft"/> is the page's separate working copy (at most one). A save in
+    /// <c>Draft</c> release mode writes the draft; Release copies the draft text here and deletes the draft.
+    /// <see cref="LifecycleState"/> is the app-wide <see cref="RecordLifecycleState"/> and is a different thing
+    /// from history: history answers "what did it say before", the state answers "may readers see it yet".
+    /// Readers see only pages whose state is <c>Released</c>.
+    /// </para>
+    /// <para>
+    /// Addressing is path-based: <see cref="Path"/> is the single source of truth and unique within the wiki;
+    /// the namespace is its prefix and <see cref="Slug"/> its last segment. The tree is derived from paths, so
+    /// there is no parent column to drift. A path can change (a move) without changing the page's identity,
+    /// which is the page's GUID.
+    /// </para>
+    /// <para>
+    /// Invariants: <see cref="ContentHash"/> is the SHA-256 of the body with line endings normalised to LF and
+    /// is always recomputed by the server, never trusted from a request. <see cref="SeedHash"/> is the hash of
+    /// the text a module bundle last shipped for this page, so a re-seed updates only pages nobody has edited.
+    /// </para>
+    /// </remarks>
     public class WikiPage : DefaultEntityBase, IHasTitleAndDescription, IHasEnabled
     {
-        /// <summary>
-        /// FK to the owning <see cref="Wiki"/> root.
-        /// <para>Navigable, so the suffix is <c>FK</c>, not <c>Id</c>.</para>
-        /// </summary>
+        /// <summary>FK to the owning <see cref="Wiki"/>.</summary>
         public Guid WikiFK { get; set; }
 
         /// <summary>
-        /// Optional FK to a parent <see cref="WikiPage"/>.
-        /// <para>
-        /// <b>Non-authoritative for addressing.</b> Ancestry is derived from
-        /// <see cref="Path"/> (split on <c>/</c>); this column is retained only
-        /// as an optional explicit parent link and is <c>null</c> for a
-        /// top-level page. A page whose path-parent does not yet exist is valid
-        /// (DokuWiki-style): navigating there yields a blank page that is an
-        /// invitation to create it.
-        /// </para>
-        /// </summary>
-        public Guid? ParentWikiPageFK { get; set; }
-
-        /// <summary>
-        /// The canonical, full namespace path of this page within its
-        /// <see cref="Wiki"/> (e.g. <c>engineering/onboarding/setup</c>),
-        /// unique within the wiki root.
-        /// <para>
-        /// This is the <b>single source of truth for addressing</b>
-        /// (DokuWiki-style): the prefix up to the last <c>/</c> is the
-        /// "namespace" and the final segment is the leaf. There is no separate
-        /// namespace entity. <see cref="Slug"/> is merely the derived last
-        /// segment of this path.
-        /// </para>
-        /// <para>
-        /// <c>Path</c> is canonical and may itself be non-URL-safe; the render
-        /// layer is responsible for URL-mangling it for safe links and copy.
-        /// Full-text/prefix search runs against this field.
-        /// </para>
+        /// The canonical full path of this page within its wiki (for example
+        /// <c>engineering/onboarding/setup</c>), unique within the wiki.
         /// </summary>
         public string Path { get; set; } = string.Empty;
 
-        /// <summary>
-        /// The derived last segment (leaf) of <see cref="Path"/>, unique within
-        /// its <see cref="Wiki"/>. Retained for routing and
-        /// <c>wiki:{key}:{slug}</c> cross-links; it is computed from
-        /// <see cref="Path"/> and is not an independent authority.
-        /// </summary>
+        /// <summary>The derived last segment of <see cref="Path"/>; not an independent authority.</summary>
         public string Slug { get; set; } = string.Empty;
 
         /// <inheritdoc />
@@ -77,41 +57,43 @@ namespace App.Modules.Wikis.Domain.Domains.Wikis.Entities.Implementations
         /// <inheritdoc />
         public bool Enabled { get; set; }
 
-        /// <summary>
-        /// FK to the <see cref="WikiPageVersion"/> that is currently published
-        /// (rendered to readers). <c>null</c> for a freshly-created page that
-        /// has no published version yet.
-        /// </summary>
-        public Guid? CurrentVersionId { get; set; }
+        /// <summary>The live Markdown (or other declared format) text that readers see.</summary>
+        public string Body { get; set; } = string.Empty;
+
+        /// <summary>The declared content format of <see cref="Body"/> (for example <c>markdown</c>).</summary>
+        public string ContentFormatKey { get; set; } = string.Empty;
+
+        /// <summary>SHA-256 (lower-case hex) of <see cref="Body"/> with line endings normalised to LF.</summary>
+        public string ContentHash { get; set; } = string.Empty;
 
         /// <summary>
-        /// Navigation: the owning wiki root.
+        /// Publishing state, from the app-wide <see cref="RecordLifecycleState"/>: <c>Draft</c> (never released),
+        /// <c>ForReview</c> or <c>Released</c>.
         /// </summary>
+        public RecordLifecycleState LifecycleState { get; set; } = RecordLifecycleState.Draft;
+
+        /// <summary>When this page was last released, or null if it never has been.</summary>
+        public DateTime? ReleasedOnUtc { get; set; }
+
+        /// <summary>The hash of the text a module bundle last shipped for this page, or null if none did.</summary>
+        public string? SeedHash { get; set; }
+
+        /// <summary>Whether the file copy of this page matches this row (system wikis only).</summary>
+        public WikiMirrorState MirrorState { get; set; } = WikiMirrorState.NotMirrored;
+
+        /// <summary>When the file copy was last read back and verified, or null.</summary>
+        public DateTime? MirrorVerifiedOnUtc { get; set; }
+
+        /// <summary>Navigation: the owning wiki.</summary>
         public Wiki? Wiki { get; set; }
 
-        /// <summary>
-        /// Navigation: the parent page (when this page is nested).
-        /// </summary>
-        public WikiPage? Parent { get; set; }
+        /// <summary>Navigation: the page's working copy, if one exists.</summary>
+        public WikiPageDraft? Draft { get; set; }
 
-        /// <summary>
-        /// Navigation: child pages nested under this page.
-        /// </summary>
-        public ICollection<WikiPage> Children { get; set; } = new List<WikiPage>();
-
-        /// <summary>
-        /// Navigation: the immutable version history for this page.
-        /// </summary>
-        public ICollection<WikiPageVersion> Versions { get; set; } = new List<WikiPageVersion>();
-
-        /// <summary>
-        /// Navigation: the immutable media handles attached to this page.
-        /// </summary>
+        /// <summary>Navigation: media that belongs to this page only.</summary>
         public ICollection<WikiMedia> Media { get; set; } = new List<WikiMedia>();
 
-        /// <summary>
-        /// Navigation: page-scoped access-control grants overriding the wiki-wide grants.
-        /// </summary>
+        /// <summary>Navigation: page-scoped access grants that add to the wiki-wide grants.</summary>
         public ICollection<WikiAcl> Acls { get; set; } = new List<WikiAcl>();
     }
 }

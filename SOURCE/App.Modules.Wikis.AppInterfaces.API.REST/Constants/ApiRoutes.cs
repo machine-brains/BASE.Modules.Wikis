@@ -56,6 +56,12 @@ namespace App.Modules.Wikis.Interfaces.API.REST.Constants
                     /// Value: "client-roots"
                     /// </summary>
                     public const string ClientRootsAction = "client-roots";
+
+                    /// <summary>Route of the resolve-by-subject action.</summary>
+                    public const string ResolveAction = "resolve";
+
+                    /// <summary>Route of the ensure (create for a subject) action.</summary>
+                    public const string EnsureAction = "ensure";
                 }
 
                 /// <summary>WikiPage endpoints.</summary>
@@ -116,16 +122,26 @@ namespace App.Modules.Wikis.Interfaces.API.REST.Constants
                     /// controller carries no magic strings.
                     /// </remarks>
                     public const string SaveContentAction = "content";
+
+                    /// <summary>Route of the submit-for-review action.</summary>
+                    public const string SubmitForReviewAction = "{id:guid}/submit-for-review";
+
+                    /// <summary>Route of the release action.</summary>
+                    public const string ReleaseAction = "{id:guid}/release";
+
+                    /// <summary>Route of the discard-draft action.</summary>
+                    public const string DiscardDraftAction = "{id:guid}/discard-draft";
+
+                    /// <summary>Route of the move action.</summary>
+                    public const string MoveAction = "move";
+
+                    /// <summary>Route of the history list action.</summary>
+                    public const string HistoryAction = "{id:guid}/history";
+
+                    /// <summary>Route of the restore-from-history action.</summary>
+                    public const string RestoreAction = "{id:guid}/restore";
                 }
 
-                /// <summary>WikiPageVersion endpoints.</summary>
-                public static class WikiPageVersions
-                {
-                    /// <summary>Value: "api/rest/wikis/v1/wiki-page-version"</summary>
-                    public const string Base = VersionBase + "/wiki-page-version";
-                }
-
-                /// <summary>WikiMedia endpoints.</summary>
                 public static class WikiMedias
                 {
                     /// <summary>Value: "api/rest/wikis/v1/wiki-media"</summary>
@@ -173,6 +189,9 @@ namespace App.Modules.Wikis.Interfaces.API.REST.Constants
                 {
                     /// <summary>Value: "api/rest/wikis/v1/wiki-acl"</summary>
                     public const string Base = VersionBase + "/wiki-acl";
+
+                    /// <summary>Route of the list-the-grants-of-a-wiki action.</summary>
+                    public const string ByWikiAction = "wiki/{wikiId:guid}";
                 }
 
                 /// <summary>WikiTemplate endpoints (ADR-018C).</summary>

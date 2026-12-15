@@ -12,25 +12,14 @@ namespace App.Modules.Wikis.Infrastructure.Domains.Wikis.Configurations
     /// </summary>
     /// <remarks>
     /// <para>
-    /// This config owns two structural relationships:
+    /// Objective: persist the live page (address, text, publishing state) as one temporal row, so the database's
+    /// history is the page's history and the wiki keeps no version rows of its own (ADR-044 decision 2).
     /// </para>
-    /// <list type="bullet">
-    /// <item>
-    /// The <b>self-referencing page tree</b> (Parent/Children via
-    /// <see cref="WikiPage.ParentWikiPageFK"/>). We deliberately use
-    /// <c>DeleteBehavior.Restrict</c> here so a parent cannot be deleted out
-    /// from under its children — moving/re-parenting is an explicit operation,
-    /// not a side effect of a cascade.
-    /// </item>
-    /// <item>
-    /// The <b>1-* to immutable versions</b>. Deleting a page cascades to its
-    /// version history.
-    /// </item>
-    /// </list>
     /// <para>
-    /// The owning <see cref="Wiki"/> relationship is configured from the
-    /// principal side in <see cref="WikiEFSchemaTypeConfiguration"/>, so it is
-    /// not repeated here.
+    /// Constellation: the page's working copy is <see cref="WikiPageDraft"/> (configured from its own side).
+    /// Path is the single source of truth for addressing and unique within a wiki; there is no parent column, so
+    /// the tree cannot drift from the paths. Invariant: <c>Body</c> is unbounded text kept in the page row
+    /// (<c>nvarchar(max)</c>) so it is indexable in place.
     /// </para>
     /// </remarks>
     public sealed class WikiPageEFSchemaTypeConfiguration : IEFSchemaTypeConfiguration<WikiPage>
@@ -50,48 +39,26 @@ namespace App.Modules.Wikis.Infrastructure.Domains.Wikis.Configurations
             builder.DefineIHasTitleAndDescription(ref order);
             builder.DefineIHasEnabled(ref order);
 
-            // Phase 4: Entity-specific primitives.
+            // Phase 4: Relationships. The owning wiki is configured from the Wiki side (WikiFK); the page's
+            // draft and media are configured from their own sides.
             builder.DefineGuid(x => x.WikiFK, ref order, isRequired: true);
-            // Path is the canonical addressing source of truth (DokuWiki-style);
-            // Slug is its derived last segment. Both are persisted: Path drives
-            // uniqueness and prefix search, Slug remains for routing/cross-links.
+
+            // Phase 5: Entity-specific primitives.
             builder.DefineString(x => x.Path, ref order, isRequired: true);
             builder.DefineString(x => x.Slug, ref order, isRequired: true);
-            // Current published version is optional (a new page has none yet);
-            // kept as a plain Guid? aggregate id to avoid an FK cycle with the
-            // version table (the version already points at the page).
-            builder.DefineOptionalAggregateId(x => x.CurrentVersionId, ref order);
+            builder.DefineString(x => x.Body, ref order, isRequired: true, maxLength: null, optionalColumnType: "nvarchar(max)");
+            builder.DefineString(x => x.ContentFormatKey, ref order, isRequired: true);
+            builder.DefineString(x => x.ContentHash, ref order, isRequired: true, maxLength: 64);
+            builder.DefineInt(x => x.LifecycleState, ref order, isRequired: true);
+            builder.DefineDateTime(x => x.ReleasedOnUtc, ref order, isRequired: false);
+            builder.DefineString(x => x.SeedHash, ref order, isRequired: false, maxLength: 64);
+            builder.DefineInt(x => x.MirrorState, ref order, isRequired: true);
+            builder.DefineDateTime(x => x.MirrorVerifiedOnUtc, ref order, isRequired: false);
 
-            // Phase 5: Relationships.
-            // Self-referencing page tree. Restrict delete: re-parent explicitly.
-            builder.DefineSelfReferenceHierarchy(
-                p => p.Parent,
-                p => p.Children,
-                p => p.ParentWikiPageFK,
-                onDelete: DeleteBehavior.Restrict);
-
-            // 1-* WikiPage -> WikiPageVersions. Required FK; cascade on delete.
-            builder.DefineOneToZeroOrManyRequired<WikiPage, WikiPageVersion>(
-                p => p.Versions,
-                v => v.Page!,
-                v => v.WikiPageFK,
-                onDelete: DeleteBehavior.Cascade);
-
-            // Phase 6: Indexes.
-            // Path is the canonical address: unique within a wiki root.
-            builder.HasIndex(e => new { e.WikiFK, e.Path })
-                .IsUnique()
-                .HasDatabaseName("IX_WikiPages_WikiFK_Path");
-
-            // Path prefix-search support (children = Path LIKE 'prefix/%').
-            builder.HasIndex(e => e.Path)
-                .HasDatabaseName("IX_WikiPages_Path");
-
-            // Slug is the derived leaf; multiple pages may share a leaf name
-            // under different prefixes, so this index is a non-unique lookup
-            // aid only (uniqueness is enforced on Path above).
-            builder.HasIndex(e => new { e.WikiFK, e.Slug })
-                .HasDatabaseName("IX_WikiPages_WikiFK_Slug");
+            // Phase 6: Indexes. Path is the canonical address: unique within a wiki; its prefix serves child lookups.
+            builder.DefineIndex(e => new { e.WikiFK, e.Path }, isUnique: true);
+            builder.DefineIndex(e => e.Path);
+            builder.DefineIndex(e => new { e.WikiFK, e.Slug });
         }
     }
 }

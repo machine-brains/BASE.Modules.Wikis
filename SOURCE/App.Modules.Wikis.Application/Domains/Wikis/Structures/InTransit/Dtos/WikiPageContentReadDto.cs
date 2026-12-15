@@ -1,108 +1,82 @@
 using App.Modules.Sys.Shared.Domains.Persistence.Models;
 using App.Modules.Sys.Substrate.Domains.Models;
+using App.Modules.Sys.Substrate.Domains.Models.Enums;
 
 namespace App.Modules.Wikis.Application.Domains.Wikis.Structures.InTransit.Dtos
 {
     /// <summary>
-    /// A server-composed, render-ready projection of a single
-    /// <see cref="Domain.Domains.Wikis.Entities.Implementations.WikiPage"/>:
-    /// page addressing/metadata, plus the current published
-    /// <see cref="Domain.Domains.Wikis.Entities.Implementations.WikiPageVersion"/>
-    /// metadata, plus that version's inline body text resolved through the body
-    /// store.
+    /// One page with its text, as the current caller may see it.
     /// </summary>
     /// <remarks>
     /// <para>
-    /// This exists so a reader renders a page from <b>one</b> GET rather than
-    /// chaining page → current version → body-bytes calls. It deliberately
-    /// inlines the body (the body bytes addressed by the version's locator are
-    /// read server-side and returned as <see cref="Body"/>), unlike
-    /// <see cref="WikiPageReadDto"/> which is the thin CRUST shape and addresses
-    /// versions through their own endpoints.
+    /// Objective: a single read shape for the Wiki Player and editor. A reader receives the Released text. A
+    /// caller who may author receives the open draft instead when there is one (<see cref="IsDraft"/>), with
+    /// <see cref="LifecycleState"/> still describing the live page.
     /// </para>
     /// <para>
-    /// A stored page without a published version returns with version fields
-    /// defaulted and <see cref="HasContent"/> = <c>false</c>. A readable
-    /// DokuWiki-style missing path returns the same render shape with
-    /// <see cref="Id"/> = <see cref="Guid.Empty"/> and a server-computed
-    /// <see cref="CanAuthor"/> capability, so the client can render the create
-    /// invitation without a separate existence or ACL probe.
+    /// Constellation: a page that does not exist, a page that is not yet released and a page the caller may not
+    /// read all produce the same empty shape (<see cref="HasContent"/> false) for a reader, so existence is never
+    /// revealed. Invariant: the hash is the server's; the client sends it back as the expected hash to detect an
+    /// edit conflict.
     /// </para>
     /// </remarks>
     public class WikiPageContentReadDto : IHasGuidId, IHasTitleAndDescription
     {
-        /// <inheritdoc/>
+        /// <inheritdoc />
         public Guid Id { get; set; }
 
-        /// <summary>
-        /// Gets or sets the FK to the owning wiki root.
-        /// </summary>
+        /// <summary>The owning wiki.</summary>
         public Guid WikiFK { get; set; }
 
-        /// <summary>
-        /// Gets or sets the canonical full namespace path of this page within
-        /// its wiki (e.g. <c>engineering/onboarding/setup</c>). The addressing
-        /// source of truth; the prefix is the namespace and the final segment is
-        /// the leaf.
-        /// </summary>
+        /// <summary>The page path within the wiki.</summary>
         public string Path { get; set; } = string.Empty;
 
-        /// <summary>
-        /// Gets or sets the derived leaf segment of <see cref="Path"/>.
-        /// </summary>
+        /// <summary>The derived last segment of the path.</summary>
         public string Slug { get; set; } = string.Empty;
 
-        /// <inheritdoc/>
+        /// <inheritdoc />
         public string Title { get; set; } = string.Empty;
 
-        /// <inheritdoc/>
+        /// <inheritdoc />
         public string Description { get; set; } = string.Empty;
 
-        /// <summary>
-        /// Gets or sets the FK to the currently published version, or
-        /// <c>null</c> when the page has no published version yet.
-        /// </summary>
-        public Guid? CurrentVersionId { get; set; }
-
-        /// <summary>
-        /// Gets or sets the 1-based version number of the current published
-        /// version, or <c>0</c> when there is none.
-        /// </summary>
-        public int VersionNumber { get; set; }
-
-        /// <summary>
-        /// Gets or sets the declared content-format key of <see cref="Body"/>
-        /// (e.g. <c>markdown</c>), per the ADR-018E content-format DSL. Empty
-        /// when there is no current version.
-        /// </summary>
+        /// <summary>The declared content format of the text.</summary>
         public string ContentFormatKey { get; set; } = string.Empty;
 
-        /// <summary>
-        /// Gets or sets the sink-independent content hash of the current
-        /// version's body, for client-side drift detection. Empty when there is
-        /// no current version.
-        /// </summary>
+        /// <summary>The content hash of the text returned.</summary>
         public string ContentHash { get; set; } = string.Empty;
 
-        /// <summary>
-        /// Gets or sets the inline body text of the current published version,
-        /// resolved server-side through the body store. Empty when the page has
-        /// no published version (a fresh or DokuWiki-style "missing" page).
-        /// </summary>
+        /// <summary>The text returned: the draft for an author with an open draft, otherwise the live text.</summary>
         public string Body { get; set; } = string.Empty;
 
-        /// <summary>
-        /// Gets or sets a value indicating whether this page has a resolvable
-        /// published version with body content. <c>false</c> signals the client
-        /// to render the "create this page" invitation.
-        /// </summary>
+        /// <summary>Whether there is any text to show.</summary>
         public bool HasContent { get; set; }
 
-        /// <summary>
-        /// Gets or sets whether the current principal may author this page or
-        /// create it at the requested path. This is display guidance only;
-        /// save operations re-evaluate the authoritative ACL.
-        /// </summary>
+        /// <summary>Whether the caller may author this page (or create it at this path).</summary>
         public bool CanAuthor { get; set; }
+
+        /// <summary>Whether the caller may release this page's draft.</summary>
+        public bool CanRelease { get; set; }
+
+        /// <summary>The live page's publishing state.</summary>
+        public RecordLifecycleState LifecycleState { get; set; }
+
+        /// <summary>When the live page was last released, or null.</summary>
+        public DateTime? ReleasedOnUtc { get; set; }
+
+        /// <summary>Whether a working copy is open (author only).</summary>
+        public bool HasDraft { get; set; }
+
+        /// <summary>Whether <see cref="Body"/> is the draft rather than the live text.</summary>
+        public bool IsDraft { get; set; }
+
+        /// <summary>The draft's own state (Draft or ForReview) when a draft is open.</summary>
+        public RecordLifecycleState? DraftLifecycleState { get; set; }
+
+        /// <summary>Whether the live page changed after the draft began, which Release warns about.</summary>
+        public bool IsDraftStale { get; set; }
+
+        /// <summary>Whether the caller may submit the draft for review.</summary>
+        public bool CanSubmitForReview { get; set; }
     }
 }

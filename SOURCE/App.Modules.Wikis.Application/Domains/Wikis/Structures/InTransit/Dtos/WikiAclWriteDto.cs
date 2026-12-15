@@ -34,6 +34,9 @@ namespace App.Modules.Wikis.Application.Domains.Wikis.Structures.InTransit.Dtos
         /// </summary>
         public Guid? WikiPageFK { get; set; }
 
+        /// <summary>The namespace (path prefix) the grant applies to within <see cref="WikiFK"/>; null for a whole-wiki or page grant.</summary>
+        public string? PathPrefix { get; set; }
+
         /// <summary>
         /// Gets or sets the identifier of the principal the grant is issued to.
         /// Interpreted together with <see cref="PrincipalType"/>.

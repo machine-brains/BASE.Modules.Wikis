@@ -1,7 +1,10 @@
 using App.Modules.Wikis.Domain.Domains.Wikis;
 using App.Modules.Wikis.Domain.Domains.Wikis.Constants;
 using App.Modules.Wikis.Domain.Domains.Wikis.Entities.Implementations;
+using App.Modules.Wikis.Domain.Domains.Wikis.Enums;
 using App.Modules.Wikis.Domain.Domains.Wikis.Permissions;
+using App.Modules.Wikis.Domain.Domains.Wikis.Repositories;
+using Microsoft.EntityFrameworkCore;
 using App.Modules.Sys.Application.Base;
 using App.Modules.Sys.Infrastructure.Services;
 using App.Modules.Sys.Shared.Domains.Diagnostics;
@@ -25,6 +28,8 @@ namespace App.Modules.Wikis.Application.Domains.Wikis.Services.Implementations
         private readonly IMediaUploadInfrastructureService _mediaUploadInfrastructureService;
         private readonly IObjectStorageService _objectStorageService;
         private readonly IWikiAccessAuthorizationService _accessAuthorizationService;
+        private readonly IWikiRepository _wikiRepository;
+        private readonly IWikiPageRepository _pageRepository;
 
         /// <summary>
         /// Initializes a new instance of the <see cref="WikiMediaApplicationService"/> class.
@@ -42,18 +47,24 @@ namespace App.Modules.Wikis.Application.Domains.Wikis.Services.Implementations
         /// The Application-layer share-based authorization service that gates
         /// every media read/write against the caller's <c>WikiAcl</c> grants.
         /// </param>
+        /// <param name="wikiRepository">Reads the owning wiki, to learn whether it is system content.</param>
+        /// <param name="pageRepository">Reads a page's wiki, so page-scoped media resolve their owner.</param>
         public WikiMediaApplicationService(
             ICrustStateRepository<WikiMedia> repository,
             IObjectMappingService mapper,
             IAppLogger logger,
             IMediaUploadInfrastructureService mediaUploadInfrastructureService,
             IObjectStorageService objectStorageService,
-            IWikiAccessAuthorizationService accessAuthorizationService)
+            IWikiAccessAuthorizationService accessAuthorizationService,
+            IWikiRepository wikiRepository,
+            IWikiPageRepository pageRepository)
             : base(repository, mapper, logger)
         {
             this._mediaUploadInfrastructureService = mediaUploadInfrastructureService;
             this._objectStorageService = objectStorageService;
             this._accessAuthorizationService = accessAuthorizationService;
+            this._wikiRepository = wikiRepository;
+            this._pageRepository = pageRepository;
         }
 
         /// <summary>
@@ -72,11 +83,11 @@ namespace App.Modules.Wikis.Application.Domains.Wikis.Services.Implementations
             ArgumentNullException.ThrowIfNull(metadata);
             ArgumentNullException.ThrowIfNull(content);
 
-            await this.DemandMediaUploadPermissionAsync(metadata.WikiPageFK, cancellationToken)
+            MediaOwner owner = await this.DemandMediaUploadPermissionAsync(metadata.WikiPageFK, metadata.WikiFK, cancellationToken)
                 .ConfigureAwait(false);
 
             WikiMedia created = await this.StoreOneAsync(
-                    metadata.WikiPageFK,
+                    owner,
                     metadata.MediaType,
                     metadata.Title,
                     metadata.Description,
@@ -101,14 +112,14 @@ namespace App.Modules.Wikis.Application.Domains.Wikis.Services.Implementations
 
             // Single share-based gate governs both writes, so a partial pair can
             // never be created by an unauthorized caller.
-            await this.DemandMediaUploadPermissionAsync(metadata.WikiPageFK, cancellationToken)
+            MediaOwner owner = await this.DemandMediaUploadPermissionAsync(metadata.WikiPageFK, metadata.WikiFK, cancellationToken)
                 .ConfigureAwait(false);
 
             // Store the editable source (mxfile) first so the render can point at
             // it. Media types are fixed to the diagram pair; any type on the DTO
             // is ignored.
             WikiMedia sourceEntity = await this.StoreOneAsync(
-                    metadata.WikiPageFK,
+                    owner,
                     WikiDomainConstants.DrawioSourceMediaType,
                     metadata.Title,
                     metadata.Description,
@@ -119,7 +130,7 @@ namespace App.Modules.Wikis.Application.Domains.Wikis.Services.Implementations
 
             // Store the display render (SVG) linked back to the source.
             WikiMedia renderEntity = await this.StoreOneAsync(
-                    metadata.WikiPageFK,
+                    owner,
                     WikiDomainConstants.DrawioRenderMediaType,
                     metadata.Title,
                     metadata.Description,
@@ -159,14 +170,16 @@ namespace App.Modules.Wikis.Application.Domains.Wikis.Services.Implementations
                 return null;
             }
 
-            // The source belongs to the same page the render was authorized for,
-            // so the read grant already covers it; load the handle directly.
+            // The source belongs to the same owner as the render, but a read grant is not enough to open
+            // it: the author gate below applies (P2.6b).
             WikiMedia? sourceHandle = await this.Repository
                 .GetForUpdateAsync(sourceMediaFK.Value, cancellationToken)
                 .ConfigureAwait(false);
 
-            if (sourceHandle is null)
+            if (sourceHandle is null
+                || !await this.MayHandleEditableSourceAsync(sourceHandle, cancellationToken).ConfigureAwait(false))
             {
+                // A reader who can see the render is told nothing about its source.
                 return null;
             }
 
@@ -180,7 +193,7 @@ namespace App.Modules.Wikis.Application.Domains.Wikis.Services.Implementations
         /// sequence is defined once. The caller is responsible for the
         /// share-based authorization check before invoking this helper.
         /// </summary>
-        /// <param name="wikiPageFK">The owning page FK.</param>
+        /// <param name="owner">The resolved owner: a page or a whole wiki, and whether that wiki is mirrored.</param>
         /// <param name="mediaType">The authoritative media (MIME) type to store under.</param>
         /// <param name="title">The handle title.</param>
         /// <param name="description">The handle description.</param>
@@ -192,7 +205,7 @@ namespace App.Modules.Wikis.Application.Domains.Wikis.Services.Implementations
         /// <param name="cancellationToken">Cancellation token.</param>
         /// <returns>The created, persisted media handle.</returns>
         private async Task<WikiMedia> StoreOneAsync(
-            Guid wikiPageFK,
+            MediaOwner owner,
             string mediaType,
             string title,
             string description,
@@ -222,7 +235,9 @@ namespace App.Modules.Wikis.Application.Domains.Wikis.Services.Implementations
             // Create the immutable handle from the storage result, not the DTO.
             WikiMedia entity = new WikiMedia
             {
-                WikiPageFK = wikiPageFK,
+                WikiPageFK = owner.PageId,
+                WikiFK = owner.WikiId,
+                MirrorState = owner.IsSystemContent ? WikiMirrorState.Pending : WikiMirrorState.NotMirrored,
                 BlobId = blobId,
                 MediaType = uploadResult.MimeType,
                 ContentHash = uploadResult.ContentHash,
@@ -236,52 +251,74 @@ namespace App.Modules.Wikis.Application.Domains.Wikis.Services.Implementations
                 .ConfigureAwait(false);
         }
 
+        /// <summary>The resolved owner of a media row: a page or a whole wiki, and whether that wiki is mirrored.</summary>
+        private readonly record struct MediaOwner(Guid? PageId, Guid? WikiId, bool IsSystemContent);
+
         /// <summary>
-        /// Demands permission to upload media to a wiki page.
+        /// Checks that the caller may add media to the named owner and returns that owner.
         /// </summary>
         /// <remarks>
-        /// Media upload is allowed either to callers who hold the dedicated
-        /// media-management grant or to callers who can author wiki content on
-        /// the page. The latter keeps the authoring surface coherent: a caller
-        /// allowed to save page content must also be able to attach the media and
-        /// diagrams that authored content references.
+        /// Invariant: exactly one of the page and the wiki is named. A caller who may manage media or author on the
+        /// page (or wiki) is permitted; anyone else, and any unknown owner, is refused the same way.
         /// </remarks>
-        /// <param name="wikiPageId">The page the media is being attached to.</param>
-        /// <param name="cancellationToken">Cancellation token.</param>
-        /// <exception cref="UnauthorizedAccessException">
-        /// Thrown when the current principal lacks both media-management and
-        /// content-authoring grants on the page.
-        /// </exception>
-        private async Task DemandMediaUploadPermissionAsync(
-            Guid wikiPageId,
+        private async Task<MediaOwner> DemandMediaUploadPermissionAsync(
+            Guid? wikiPageId,
+            Guid? wikiId,
             CancellationToken cancellationToken)
         {
-            bool canManageMedia = await this._accessAuthorizationService
-                .IsPagePermittedAsync(
-                    wikiPageId,
-                    WikiPermissionsGroup.Permissions.ManageMedia,
-                    cancellationToken)
-                .ConfigureAwait(false);
-
-            if (canManageMedia)
+            if (wikiPageId.HasValue == wikiId.HasValue)
             {
-                return;
+                throw new ArgumentException("Exactly one of the page and the wiki must own a media item.");
             }
 
-            bool canAuthor = await this._accessAuthorizationService
-                .IsPagePermittedAsync(
-                    wikiPageId,
-                    WikiPermissionsGroup.Permissions.Author,
-                    cancellationToken)
-                .ConfigureAwait(false);
-
-            if (canAuthor)
+            bool permitted =
+                await this.IsMediaOwnerPermittedAsync(wikiPageId, wikiId, WikiPermissionsGroup.Permissions.ManageMedia, cancellationToken).ConfigureAwait(false)
+                || await this.IsMediaOwnerPermittedAsync(wikiPageId, wikiId, WikiPermissionsGroup.Permissions.Author, cancellationToken).ConfigureAwait(false);
+            if (!permitted)
             {
-                return;
+                throw new UnauthorizedAccessException(
+                    "The current principal is not permitted to manage or author media here.");
             }
 
-            throw new UnauthorizedAccessException(
-                "The current principal is not permitted to manage or author media on this page.");
+            // Only now, for a permitted caller, learn which wiki owns the media so a mirrored wiki's media is marked.
+            Guid owningWikiId;
+            if (wikiPageId.HasValue)
+            {
+                Guid? pageWikiId = await this._pageRepository
+                    .QueryById(wikiPageId.Value)
+                    .Select(p => (Guid?)p.WikiFK)
+                    .FirstOrDefaultAsync(cancellationToken)
+                    .ConfigureAwait(false);
+                if (pageWikiId is null)
+                {
+                    throw new UnauthorizedAccessException(
+                        "The current principal is not permitted to manage or author media here.");
+                }
+
+                owningWikiId = pageWikiId.Value;
+            }
+            else
+            {
+                owningWikiId = wikiId!.Value;
+            }
+
+            bool isSystem = await this._wikiRepository
+                .QueryById(owningWikiId)
+                .Select(w => w.IsSystemContent)
+                .FirstOrDefaultAsync(cancellationToken)
+                .ConfigureAwait(false);
+            return new MediaOwner(wikiPageId, wikiId, isSystem);
+        }
+
+        private Task<bool> IsMediaOwnerPermittedAsync(
+            Guid? wikiPageId,
+            Guid? wikiId,
+            string permissionKey,
+            CancellationToken cancellationToken)
+        {
+            return wikiPageId.HasValue
+                ? this._accessAuthorizationService.IsPagePermittedAsync(wikiPageId.Value, permissionKey, cancellationToken)
+                : this._accessAuthorizationService.IsWikiPermittedAsync(wikiId ?? Guid.Empty, permissionKey, cancellationToken);
         }
 
         /// <inheritdoc/>
@@ -375,9 +412,10 @@ namespace App.Modules.Wikis.Application.Domains.Wikis.Services.Implementations
                 return null;
             }
 
-            bool permitted = await this._accessAuthorizationService
-                .IsPagePermittedAsync(
+            bool permitted = await this
+                .IsMediaOwnerPermittedAsync(
                     handle.WikiPageFK,
+                    handle.WikiFK,
                     WikiPermissionsGroup.Permissions.Read,
                     cancellationToken)
                 .ConfigureAwait(false);
@@ -388,11 +426,37 @@ namespace App.Modules.Wikis.Application.Domains.Wikis.Services.Implementations
                 return null;
             }
 
+            // An editable source is for the people who edit; a reader gets the render only.
+            if (!await this.MayHandleEditableSourceAsync(handle, cancellationToken).ConfigureAwait(false))
+            {
+                return null;
+            }
+
             // Recompute the object-store path deterministically from the
             // immutable blob id; the path is never persisted separately.
             string blobPath = WikiMediaBlobPathFactory.BuildBlobPath(handle.BlobId, handle.MediaType);
 
             return (handle, blobPath);
+        }
+
+        /// <summary>
+        /// Tells whether the caller may open this row, which matters only for an editable source.
+        /// </summary>
+        /// <remarks>
+        /// Objective: a diagram's source (<see cref="WikiDomainConstants.DrawioSourceMediaType"/>) holds everything
+        /// the author drew, including parts the picture does not show, so it must not reach a reader (P2.6b). Any
+        /// other media type passes, because it was already cleared by the read gate. A caller who may author or
+        /// manage media on the owner may open the source, the same people who may create the diagram.
+        /// </remarks>
+        private async Task<bool> MayHandleEditableSourceAsync(WikiMedia handle, CancellationToken cancellationToken)
+        {
+            if (!string.Equals(handle.MediaType, WikiDomainConstants.DrawioSourceMediaType, StringComparison.OrdinalIgnoreCase))
+            {
+                return true;
+            }
+
+            return await this.IsMediaOwnerPermittedAsync(handle.WikiPageFK, handle.WikiFK, WikiPermissionsGroup.Permissions.Author, cancellationToken).ConfigureAwait(false)
+                || await this.IsMediaOwnerPermittedAsync(handle.WikiPageFK, handle.WikiFK, WikiPermissionsGroup.Permissions.ManageMedia, cancellationToken).ConfigureAwait(false);
         }
     }
 }

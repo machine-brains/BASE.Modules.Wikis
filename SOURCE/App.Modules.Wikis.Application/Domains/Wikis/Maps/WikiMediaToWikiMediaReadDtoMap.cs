@@ -18,6 +18,7 @@ namespace App.Modules.Wikis.Application.Domains.Wikis.Maps
                 .MapGuidId()
                 .MapTitleAndDescription()
                 .MapFrom(dest => dest.WikiPageFK, src => src.WikiPageFK)
+                .MapFrom(dest => dest.WikiFK, src => src.WikiFK)
                 .MapFrom(dest => dest.BlobId, src => src.BlobId)
                 .MapFrom(dest => dest.MediaType, src => src.MediaType)
                 .MapFrom(dest => dest.ContentHash, src => src.ContentHash)

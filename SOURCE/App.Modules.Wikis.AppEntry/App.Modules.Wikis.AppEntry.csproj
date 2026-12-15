@@ -9,6 +9,7 @@
 
   <ItemGroup>
     <ProjectReference Include="..\App.Modules.Wikis.Infrastructure.Persistence.EF\App.Modules.Wikis.Infrastructure.Persistence.EF.csproj" />
+    <ProjectReference Include="..\App.Modules.Wikis.AppInterfaces.API.REST\App.Modules.Wikis.AppInterfaces.API.REST.csproj" />
   </ItemGroup>
 
 </Project>

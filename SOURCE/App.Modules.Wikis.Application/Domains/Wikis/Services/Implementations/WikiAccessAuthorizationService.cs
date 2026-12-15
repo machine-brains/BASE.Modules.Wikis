@@ -1,30 +1,40 @@
-using App.Modules.Wikis.Domain.Domains.Wikis.Entities.Implementations;
-using App.Modules.Wikis.Domain.Domains.Wikis.Permissions;
-using App.Modules.Wikis.Domain.Domains.Wikis.Repositories;
 using App.Modules.Sys.Application.Domains.Users.Context.Services;
+using App.Modules.Sys.Infrastructure.Domains.Configuration.Configuration;
+using App.Modules.Sys.Infrastructure.Domains.Configuration.Configuration.Services;
+using App.Modules.Sys.Shared.Domains.AccessControl.Models.Enums;
 using App.Modules.Sys.Shared.Domains.Configuration.Constants;
 using App.Modules.Sys.Shared.Domains.Configuration.Serialisation;
-using App.Modules.Sys.Shared.Domains.AccessControl.Models.Enums;
 using App.Modules.Sys.Shared.Domains.Diagnostics;
+using App.Modules.Sys.Shared.Domains.AccessControl.Constants;
+using App.Modules.Wikis.Domain.Domains.Wikis.Entities.Implementations;
+using App.Modules.Wikis.Domain.Domains.Wikis.Repositories;
+using App.Modules.Wikis.Domain.Domains.Wikis.Services;
 using Microsoft.EntityFrameworkCore;
-using App.Modules.Sys.Infrastructure.Domains.Configuration.Configuration.Services;
-using App.Modules.Sys.Infrastructure.Domains.Configuration.Configuration;
 
 namespace App.Modules.Wikis.Application.Domains.Wikis.Services.Implementations
 {
     /// <summary>
-    /// Implementation of <see cref="IWikiAccessAuthorizationService"/>.
-    /// <para>
-    /// Resolves the current principal chain (user -> groups -> workspace) and
-    /// evaluates <see cref="WikiAcl"/> grants for a required permission. A
-    /// matching root- or page-scoped grant authorizes the operation; the
-    /// compatibility fallback applies only when no relevant grants exist.
-    /// <see cref="PrincipalType.Everyone"/> and
-    /// <see cref="PrincipalType.Anonymous"/> grants match without an id, so a
-    /// resource shared with "everyone" is readable by any caller of the right
-    /// audience without an explicit per-principal row.
-    /// </para>
+    /// Decides whether the current caller holds a wiki permission on a wiki, a namespace or a page.
     /// </summary>
+    /// <remarks>
+    /// <para>
+    /// Objective: namespaces are logical folders (DokuWiki-style) and permissions attach to them (ADR-018 section
+    /// 2.4, ADR-044 decision 8). A request is resolved against the most specific scope that has any grant for the
+    /// permission: the page itself, else the longest matching namespace (path prefix), else the wiki. The caller
+    /// must match a grant at that scope, so a grant to one group on a namespace restricts that namespace to the
+    /// group. No grant at any applicable scope means no access (closed by default).
+    /// </para>
+    /// <para>
+    /// Constellation: <see cref="IWikiAccessAuthorizationService"/> is called by the page, media, ACL and wiki
+    /// services; grants are <see cref="WikiAcl"/> rows read through <see cref="IWikiAclRepository"/>; the caller's
+    /// principals (user, groups, workspace) come from <see cref="IPrincipalContextFactory"/>. A platform
+    /// administrator is never locked out: closed by default needs a bootstrap path so someone can grant access.
+    /// </para>
+    /// <para>
+    /// Invariant: a denial and a missing target look the same to the caller (no existence oracle). Rejected
+    /// alternative: allow-only union of every applicable grant, which could never restrict a namespace.
+    /// </para>
+    /// </remarks>
     internal class WikiAccessAuthorizationService : IWikiAccessAuthorizationService
     {
         private readonly IWikiAclRepository _aclRepository;
@@ -33,17 +43,6 @@ namespace App.Modules.Wikis.Application.Domains.Wikis.Services.Implementations
         private readonly IPrincipalContextFactory _principalContextFactory;
         private readonly IAppLogger _logger;
 
-        /// <summary>
-        /// Initializes a new instance of the
-        /// <see cref="WikiAccessAuthorizationService"/> class.
-        /// </summary>
-        /// <param name="aclRepository">The wiki ACL repository.</param>
-        /// <param name="pageRepository">The wiki page repository (to resolve a page's owning wiki).</param>
-        /// <param name="userContextService">The current-user identity context.</param>
-        /// <param name="principalContextFactory">
-        /// Resolves the current principal chain (user, groups, workspace).
-        /// </param>
-        /// <param name="logger">Logger instance for diagnostics.</param>
         public WikiAccessAuthorizationService(
             IWikiAclRepository aclRepository,
             IWikiPageRepository pageRepository,
@@ -58,7 +57,10 @@ namespace App.Modules.Wikis.Application.Domains.Wikis.Services.Implementations
             this._logger = logger;
         }
 
-        /// <inheritdoc/>
+        /// <summary>One thing to decide access for: a wiki (no path), a path in a wiki, or a stored page.</summary>
+        private readonly record struct Target(Guid WikiId, Guid? PageId, string? Path);
+
+        /// <inheritdoc />
         public async Task<bool> IsPagePermittedAsync(
             Guid wikiPageId,
             string permissionKey,
@@ -70,11 +72,10 @@ namespace App.Modules.Wikis.Application.Domains.Wikis.Services.Implementations
                     cancellationToken)
                 .ConfigureAwait(false);
 
-            return permissions.TryGetValue(wikiPageId, out bool isPermitted)
-                && isPermitted;
+            return permissions.TryGetValue(wikiPageId, out bool isPermitted) && isPermitted;
         }
 
-        /// <inheritdoc/>
+        /// <inheritdoc />
         public async Task<IReadOnlyDictionary<Guid, bool>> IsPagesPermittedAsync(
             IReadOnlyCollection<Guid> wikiPageIds,
             string permissionKey,
@@ -82,61 +83,64 @@ namespace App.Modules.Wikis.Application.Domains.Wikis.Services.Implementations
         {
             ArgumentNullException.ThrowIfNull(wikiPageIds);
 
-            Guid[] requestedPageIds = wikiPageIds.Distinct().ToArray();
-            Dictionary<Guid, bool> permissions = requestedPageIds
-                .ToDictionary(pageId => pageId, _ => false);
-            Guid[] queryPageIds = requestedPageIds
-                .Where(pageId => pageId != Guid.Empty)
-                .ToArray();
+            Guid[] requested = wikiPageIds.Distinct().ToArray();
+            Dictionary<Guid, bool> permissions = requested.ToDictionary(id => id, _ => false);
+            Guid[] queryIds = requested.Where(id => id != Guid.Empty).ToArray();
 
-            if (queryPageIds.Length == 0 || string.IsNullOrWhiteSpace(permissionKey))
+            if (queryIds.Length == 0 || string.IsNullOrWhiteSpace(permissionKey))
             {
                 return permissions;
             }
 
-            List<WikiPage> pages = await this._pageRepository
+            var pages = await this._pageRepository
                 .Query()
-                .Where(page => queryPageIds.Contains(page.Id))
+                .Where(page => queryIds.Contains(page.Id))
+                .Select(page => new { page.Id, page.WikiFK, page.Path })
                 .ToListAsync(cancellationToken)
                 .ConfigureAwait(false);
 
-            if (pages.Count == 0)
-            {
-                return permissions;
-            }
+            Dictionary<Guid, Target> targets = pages.ToDictionary(
+                page => page.Id,
+                page => new Target(page.WikiFK, page.Id, page.Path));
 
-            List<Guid> wikiIds = pages
-                .Select(page => page.WikiFK)
-                .Distinct()
-                .ToList();
-            List<WikiAcl> grants = await this._aclRepository
-                .Query()
-                .Where(grant => grant.PermissionKey == permissionKey
-                    && ((grant.WikiFK.HasValue && wikiIds.Contains(grant.WikiFK.Value))
-                        || (grant.WikiPageFK.HasValue && queryPageIds.Contains(grant.WikiPageFK.Value))))
-                .ToListAsync(cancellationToken)
+            Dictionary<Guid, bool> decided = await this
+                .DecideAsync(targets, permissionKey, cancellationToken)
                 .ConfigureAwait(false);
 
-            HashSet<(int PrincipalType, Guid PrincipalId)> heldPrincipals = grants.Count > 0
-                ? await this.BuildHeldPrincipalsAsync(cancellationToken).ConfigureAwait(false)
-                : new HashSet<(int PrincipalType, Guid PrincipalId)>();
-
-            foreach (WikiPage page in pages)
+            foreach (KeyValuePair<Guid, bool> pair in decided)
             {
-                List<WikiAcl> applicableGrants = grants
-                    .Where(grant => grant.WikiFK == page.WikiFK
-                        || grant.WikiPageFK == page.Id)
-                    .ToList();
-                bool isPermitted = applicableGrants.Count == 0
-                    ? permissionKey == WikiPermissionsGroup.Permissions.Read || this._userContextService.IsAuthenticated
-                    : applicableGrants.Any(grant => this.GrantMatches(grant, heldPrincipals));
-                permissions[page.Id] = isPermitted;
+                permissions[pair.Key] = pair.Value;
             }
 
             return permissions;
         }
 
-        /// <inheritdoc/>
+        /// <inheritdoc />
+        public async Task<bool> IsPathPermittedAsync(
+            Guid wikiId,
+            string path,
+            string permissionKey,
+            CancellationToken cancellationToken = default)
+        {
+            if (wikiId == Guid.Empty
+                || string.IsNullOrWhiteSpace(permissionKey)
+                || !WikiPathRules.TryNormalisePath(path, out string normalised))
+            {
+                return false;
+            }
+
+            Guid key = Guid.NewGuid();
+            Dictionary<Guid, bool> decided = await this
+                .DecideAsync(
+                    new Dictionary<Guid, Target> { [key] = new Target(wikiId, null, normalised) },
+                    permissionKey,
+                    cancellationToken)
+                .ConfigureAwait(false);
+
+            return decided.TryGetValue(key, out bool isPermitted) && isPermitted;
+        }
+
+        /// <inheritdoc />
         public async Task<bool> IsWikiPermittedAsync(
             Guid wikiId,
             string permissionKey,
@@ -148,11 +152,10 @@ namespace App.Modules.Wikis.Application.Domains.Wikis.Services.Implementations
                     cancellationToken)
                 .ConfigureAwait(false);
 
-            return permissions.TryGetValue(wikiId, out bool isPermitted)
-                && isPermitted;
+            return permissions.TryGetValue(wikiId, out bool isPermitted) && isPermitted;
         }
 
-        /// <inheritdoc/>
+        /// <inheritdoc />
         public async Task<IReadOnlyDictionary<Guid, bool>> IsWikisPermittedAsync(
             IReadOnlyCollection<Guid> wikiIds,
             string permissionKey,
@@ -160,49 +163,136 @@ namespace App.Modules.Wikis.Application.Domains.Wikis.Services.Implementations
         {
             ArgumentNullException.ThrowIfNull(wikiIds);
 
-            Guid[] requestedWikiIds = wikiIds.Distinct().ToArray();
-            Dictionary<Guid, bool> permissions = requestedWikiIds
-                .ToDictionary(id => id, _ => false);
-            Guid[] queryWikiIds = requestedWikiIds
+            Guid[] requested = wikiIds.Distinct().ToArray();
+            Dictionary<Guid, bool> permissions = requested.ToDictionary(id => id, _ => false);
+            Dictionary<Guid, Target> targets = requested
                 .Where(id => id != Guid.Empty)
-                .ToArray();
+                .ToDictionary(id => id, id => new Target(id, null, null));
 
-            if (queryWikiIds.Length == 0 || string.IsNullOrWhiteSpace(permissionKey))
+            if (targets.Count == 0 || string.IsNullOrWhiteSpace(permissionKey))
             {
                 return permissions;
             }
 
-            List<WikiAcl> grants = await this._aclRepository
-                .Query()
-                .Where(grant => grant.PermissionKey == permissionKey
-                    && grant.WikiFK.HasValue
-                    && queryWikiIds.Contains(grant.WikiFK.Value)
-                    && !grant.WikiPageFK.HasValue)
-                .ToListAsync(cancellationToken)
+            Dictionary<Guid, bool> decided = await this
+                .DecideAsync(targets, permissionKey, cancellationToken)
                 .ConfigureAwait(false);
 
-            HashSet<(int PrincipalType, Guid PrincipalId)> heldPrincipals = grants.Count > 0
-                ? await this.BuildHeldPrincipalsAsync(cancellationToken).ConfigureAwait(false)
-                : new HashSet<(int PrincipalType, Guid PrincipalId)>();
-
-            foreach (Guid wikiId in queryWikiIds)
+            foreach (KeyValuePair<Guid, bool> pair in decided)
             {
-                List<WikiAcl> wikiGrants = grants
-                    .Where(grant => grant.WikiFK == wikiId)
-                    .ToList();
-                bool isPermitted = wikiGrants.Count == 0
-                    ? permissionKey == WikiPermissionsGroup.Permissions.Read || this._userContextService.IsAuthenticated
-                    : wikiGrants.Any(grant => this.GrantMatches(grant, heldPrincipals));
-                permissions[wikiId] = isPermitted;
+                permissions[pair.Key] = pair.Value;
             }
 
             return permissions;
         }
 
         /// <summary>
-        /// Builds the set of principals the current caller operates as, used to
-        /// match against issued <see cref="WikiAcl"/> rows.
+        /// Decides every target: a platform administrator passes everything; otherwise the most specific scope
+        /// with any grant decides.
         /// </summary>
+        private async Task<Dictionary<Guid, bool>> DecideAsync(
+            Dictionary<Guid, Target> targets,
+            string permissionKey,
+            CancellationToken cancellationToken)
+        {
+            Dictionary<Guid, bool> decided = targets.Keys.ToDictionary(key => key, _ => false);
+
+            if (targets.Count == 0)
+            {
+                return decided;
+            }
+
+            if (this.IsPlatformAdministrator())
+            {
+                foreach (Guid key in targets.Keys)
+                {
+                    decided[key] = true;
+                }
+
+                return decided;
+            }
+
+            List<Guid> wikiIds = targets.Values.Select(t => t.WikiId).Distinct().ToList();
+            List<Guid> pageIds = targets.Values.Where(t => t.PageId.HasValue).Select(t => t.PageId!.Value).Distinct().ToList();
+
+            List<WikiAcl> grants = await this._aclRepository
+                .Query()
+                .Where(grant => grant.PermissionKey == permissionKey
+                    && ((grant.WikiFK.HasValue && wikiIds.Contains(grant.WikiFK.Value))
+                        || (grant.WikiPageFK.HasValue && pageIds.Contains(grant.WikiPageFK.Value))))
+                .ToListAsync(cancellationToken)
+                .ConfigureAwait(false);
+
+            if (grants.Count == 0)
+            {
+                return decided;
+            }
+
+            HashSet<(int PrincipalType, Guid PrincipalId)> heldPrincipals = await this
+                .BuildHeldPrincipalsAsync(cancellationToken)
+                .ConfigureAwait(false);
+
+            foreach (KeyValuePair<Guid, Target> pair in targets)
+            {
+                List<WikiAcl> decisive = SelectDecisiveGrants(grants, pair.Value);
+                decided[pair.Key] = decisive.Any(grant => this.GrantMatches(grant, heldPrincipals));
+            }
+
+            return decided;
+        }
+
+        /// <summary>
+        /// Picks the grants of the most specific scope that has any: the page, else the longest matching
+        /// namespace, else the whole wiki.
+        /// </summary>
+        private static List<WikiAcl> SelectDecisiveGrants(List<WikiAcl> grants, Target target)
+        {
+            if (target.PageId.HasValue)
+            {
+                List<WikiAcl> pageGrants = grants.Where(g => g.WikiPageFK == target.PageId).ToList();
+                if (pageGrants.Count > 0)
+                {
+                    return pageGrants;
+                }
+            }
+
+            if (target.Path is not null)
+            {
+                List<WikiAcl> namespaceGrants = grants
+                    .Where(g => g.WikiFK == target.WikiId
+                        && g.PathPrefix is not null
+                        && IsWithinNamespace(target.Path, g.PathPrefix))
+                    .ToList();
+
+                if (namespaceGrants.Count > 0)
+                {
+                    int longest = namespaceGrants.Max(g => g.PathPrefix!.Length);
+                    return namespaceGrants.Where(g => g.PathPrefix!.Length == longest).ToList();
+                }
+            }
+
+            return grants
+                .Where(g => g.WikiFK == target.WikiId && g.PathPrefix is null && !g.WikiPageFK.HasValue)
+                .ToList();
+        }
+
+        /// <summary>Whether a path is the namespace itself or lies beneath it.</summary>
+        private static bool IsWithinNamespace(string path, string prefix)
+        {
+            return string.Equals(path, prefix, StringComparison.Ordinal)
+                || path.StartsWith(prefix + "/", StringComparison.Ordinal);
+        }
+
+        /// <summary>
+        /// A platform administrator is never locked out of a wiki: closed-by-default needs a bootstrap path so
+        /// someone can grant access, and the same override already applies to every permission-checked endpoint.
+        /// </summary>
+        private bool IsPlatformAdministrator()
+        {
+            return this._userContextService.IsAuthenticated
+                && this._userContextService.IsInRole(AuthorizationPolicyNames.SystemAdmin);
+        }
+
         private async Task<HashSet<(int PrincipalType, Guid PrincipalId)>> BuildHeldPrincipalsAsync(
             CancellationToken cancellationToken)
         {
@@ -230,12 +320,6 @@ namespace App.Modules.Wikis.Application.Domains.Wikis.Services.Implementations
             return held;
         }
 
-        /// <summary>
-        /// Determines whether a single grant applies to the current caller.
-        /// <see cref="PrincipalType.Everyone"/> matches any authenticated
-        /// caller and <see cref="PrincipalType.Anonymous"/> matches any caller
-        /// at all, neither requiring a principal-id match.
-        /// </summary>
         private bool GrantMatches(
             WikiAcl grant,
             HashSet<(int PrincipalType, Guid PrincipalId)> heldPrincipals)

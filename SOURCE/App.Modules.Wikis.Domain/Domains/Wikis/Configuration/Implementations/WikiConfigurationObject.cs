@@ -29,7 +29,7 @@ namespace App.Modules.Wikis.Domain.Domains.Wikis.Configuration.Implementations
     [ConfigurationsGroupDescription(
         SectionPath,
         "Wiki Configuration",
-        "Configuration governing wiki resolution, rendering, editor behavior, and body storage defaults.")]
+        "Configuration governing wiki resolution, rendering, editor behavior, languages, and the two-place save of system wikis.")]
     public class WikiConfigurationsGroup : IConfigurationsGroup
     {
         /// <summary>
@@ -74,7 +74,7 @@ namespace App.Modules.Wikis.Domain.Domains.Wikis.Configuration.Implementations
             true,
             WikisConfigKeys.DefaultContentFormatKey,
             "Default Content Format Key",
-            "The content-format key applied to new page versions when none is specified (for example 'markdown').",
+            "The content-format key applied to a saved page when none is specified (for example 'markdown').",
             WikiDomainConstants.DefaultContentFormatKey)]
         public string DefaultContentFormatKey { get; set; } = WikiDomainConstants.DefaultContentFormatKey;
 
@@ -161,68 +161,66 @@ namespace App.Modules.Wikis.Domain.Domains.Wikis.Configuration.Implementations
         [ConfigurationPropertyDescriptionAttribute(
             true,
             true,
-            WikisConfigKeys.BodyStoragePrimarySink,
-            "Body Storage Primary Sink",
-            "Where new page-version bodies are authoritatively written and read from: 'Database' (transactional, full-text indexable; the default), 'ObjectStore' (immutable blob, keeps bodies out of the relational backup), or 'FileSystem' (a configured external content repository for the documentation-as-source-code round-trip).",
-            WikiDomainConstants.DefaultBodyStoragePrimarySink)]
-        public WikiBodyStorageSinkKind BodyStoragePrimarySink { get; set; } = WikiBodyStorageSinkKind.Database;
-
-        /// <summary>
-        /// Gets or sets the optional, ordered set of additional best-effort
-        /// sinks a page-version body is <em>also</em> written to on save
-        /// (ADR-018N §2.3). Mirrors are write-only durability/round-trip targets
-        /// (never read), so e.g. a <c>Database</c> primary with a
-        /// <c>FileSystem</c> mirror keeps the DB authoritative while round-tripping
-        /// every body to a Git-editable content repo. Empty by default.
-        /// </summary>
-        [ConfigurationPropertyDescriptionAttribute(
-            true,
-            true,
-            WikisConfigKeys.BodyStorageMirrorSinks,
-            "Body Storage Mirror Sinks",
-            "Optional ordered additional sinks a body is also written to on save (best-effort, write-only). For example mirror a 'Database'-authoritative body to 'FileSystem' so nothing is lost if the database is wiped. Empty means no mirroring.",
-            null)]
-        public IReadOnlyList<WikiBodyStorageSinkKind> BodyStorageMirrorSinks { get; set; } = Array.Empty<WikiBodyStorageSinkKind>();
-
-        /// <summary>
-        /// Gets or sets the external content-repository root path used by the
-        /// <c>FileSystem</c> body sink (ADR-018N §2.2). Must be an absolute path
-        /// <em>outside</em> the module source tree (for example a dedicated wiki
-        /// content Git working copy). The file-system sink refuses to write when
-        /// this is unset or missing rather than ever writing into application
-        /// source; it has no effect for the other sinks.
-        /// </summary>
-        [ConfigurationPropertyDescriptionAttribute(
-            true,
-            true,
-            WikisConfigKeys.BodyStorageFileSystemContentRepositoryRootPath,
-            "Body Storage File-System Content Repository Root Path",
-            "Absolute root path of the external wiki content repository used by the 'FileSystem' body sink (for example a dedicated wiki content Git working copy). Must be outside the module source tree; the sink fails loudly if it is unset or missing. Ignored by the other sinks.",
-            null)]
-        public string? BodyStorageFileSystemContentRepositoryRootPath { get; set; }
-
-        /// <summary>
-        /// Gets or sets a value indicating whether a mirror-sink write failure
-        /// fails the whole save (<c>true</c>) or is logged best-effort and
-        /// tolerated (<c>false</c>, the default), per ADR-018N §2.3. Best-effort
-        /// is the default so a missing content repo never blocks authoring.
-        /// </summary>
-        [ConfigurationPropertyDescriptionAttribute(
-            true,
-            true,
-            WikisConfigKeys.BodyStorageFailIfMirrorSinkUnavailable,
-            "Body Storage Fail If Mirror Sink Unavailable",
-            "When enabled, a failure writing to any mirror sink fails the whole save; when disabled (the default), mirror failures are logged best-effort and the primary write still succeeds.",
+            WikisConfigKeys.MirrorEnabled,
+            "Mirror System Wikis To BASE.Contents",
+            "When enabled, pages, drafts and media of wikis flagged as system content are also written to BASE.Contents so a wiped database can be rebuilt. Wikis of people, projects and third-party modules are never mirrored. The root folder comes from App:Domains:StructuredContent:ContentsRootPath and must exist; the mirror never creates it. Off by default; on in development.",
             "false")]
-        public bool BodyStorageFailIfMirrorSinkUnavailable { get; set; }
+        public bool MirrorEnabled { get; set; }
 
-        /// <summary>
-        /// Gets or sets the default wiki root namespace key presented to the
-        /// client when no explicit namespace is configured in a hosted wiki leaf
-        /// model. An empty string instructs the client to address the root
-        /// namespace (the key-less or default-keyed wiki root). Defaults to
-        /// <see cref="string.Empty"/>.
-        /// </summary>
+        [ConfigurationPropertyDescriptionAttribute(
+            true,
+            true,
+            WikisConfigKeys.RecoveryImportEnabled,
+            "Recover System Wikis From BASE.Contents",
+            "When enabled, after every seeder has run, records of system wikis that exist as files in BASE.Contents but are missing from the database are imported. The database always wins; files that fail an identity check are quarantined, never adopted.",
+            "false")]
+        public bool RecoveryImportEnabled { get; set; }
+
+        [ConfigurationPropertyDescriptionAttribute(
+            true,
+            true,
+            WikisConfigKeys.MirrorAppRoot,
+            "Mirror Root Folder For App Wikis",
+            "The folder inside BASE.Contents that holds the platform's own wikis.",
+            WikiDomainConstants.DefaultMirrorAppRoot)]
+        public string MirrorAppRoot { get; set; } = WikiDomainConstants.DefaultMirrorAppRoot;
+
+        [ConfigurationPropertyDescriptionAttribute(
+            true,
+            true,
+            WikisConfigKeys.MirrorModuleRoot,
+            "Mirror Root Folder For System-Module Wikis",
+            "The folder inside BASE.Contents that holds the wikis of system-shipped modules, kept apart from the platform's own wikis.",
+            WikiDomainConstants.DefaultMirrorModuleRoot)]
+        public string MirrorModuleRoot { get; set; } = WikiDomainConstants.DefaultMirrorModuleRoot;
+
+        [ConfigurationPropertyDescriptionAttribute(
+            true,
+            true,
+            WikisConfigKeys.DraftMirrorDebounceMilliseconds,
+            "Draft Mirror Debounce (Milliseconds)",
+            "How long to wait after a draft save before writing its file, so frequent autosaves do not write the disk each time.",
+            "2000")]
+        public int DraftMirrorDebounceMilliseconds { get; set; } = 2000;
+
+        [ConfigurationPropertyDescriptionAttribute(
+            true,
+            true,
+            WikisConfigKeys.MirrorMaxMediaBytes,
+            "Mirror Maximum Media Size (Bytes)",
+            "Media larger than this is not copied into BASE.Contents; a visible warning is recorded instead.",
+            "5242880")]
+        public long MirrorMaxMediaBytes { get; set; } = 5_242_880;
+
+        [ConfigurationPropertyDescriptionAttribute(
+            true,
+            true,
+            WikisConfigKeys.SystemDefaultCultureCode,
+            "System Default Wiki Language",
+            "The language read when neither the address, the person nor the workspace names one. Never assumed to be English; 'und' means the language-neutral wiki.",
+            WikiDomainConstants.NeutralCultureCode)]
+        public string SystemDefaultCultureCode { get; set; } = WikiDomainConstants.NeutralCultureCode;
+
         [ConfigurationPropertyDescriptionAttribute(
             true,
             true,

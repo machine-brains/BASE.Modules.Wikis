@@ -43,7 +43,9 @@ namespace Tests.Modules.Wikis.Static.Application
                 logger,
                 mediaUploadInfrastructureService,
                 objectStorageService,
-                accessAuthorizationService);
+                accessAuthorizationService,
+                WikiMediaTestRepositories.Wiki(),
+                WikiMediaTestRepositories.Pages());
         }
 
         [Fact]

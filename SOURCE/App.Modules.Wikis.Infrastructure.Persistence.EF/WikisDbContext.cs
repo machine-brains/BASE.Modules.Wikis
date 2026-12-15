@@ -26,12 +26,8 @@ namespace App.Modules.Wikis.Infrastructure.Persistence.EF
         /// <summary>Gets or sets the WikiPage entities (the page tree).</summary>
         public DbSet<WikiPage> WikiPages { get; set; } = null!;
 
-        /// <summary>Gets or sets the immutable WikiPageVersion snapshots.</summary>
-        public DbSet<WikiPageVersion> WikiPageVersions { get; set; } = null!;
-
-        /// <summary>Gets or sets the WikiPageVersionBody rows (Database body sink, ADR-018N).</summary>
-        public DbSet<WikiPageVersionBody> WikiPageVersionBodies { get; set; } = null!;
-
+        /// <summary>Gets or sets the WikiPageDraft working copies of pages.</summary>
+        public DbSet<WikiPageDraft> WikiPageDrafts { get; set; } = null!;
         /// <summary>Gets or sets the WikiMedia immutable media handles.</summary>
         public DbSet<WikiMedia> WikiMedia { get; set; } = null!;
 

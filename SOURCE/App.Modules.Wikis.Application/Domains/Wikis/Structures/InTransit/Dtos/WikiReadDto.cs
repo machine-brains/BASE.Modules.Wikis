@@ -1,18 +1,33 @@
+using App.Modules.Wikis.Domain.Domains.Wikis.Enums;
+
 namespace App.Modules.Wikis.Application.Domains.Wikis.Structures.InTransit.Dtos
 {
     /// <summary>
-    /// Read DTO for <see cref="Domain.Domains.Wikis.Entities.Implementations.Wiki"/>.
-    /// Returned by all GET endpoints and IQueryable projections.
-    /// Derives from <see cref="WikiWriteDto"/>, which carries the identity and
-    /// all writable scalar fields.
+    /// A wiki as read by a client: its editable fields plus who owns it, its language and how saves publish.
     /// </summary>
     /// <remarks>
-    /// The Wiki root is intentionally thin; no additional read-only navigation
-    /// projections are exposed here (pages are addressed through the page
-    /// endpoints). The distinct type is retained to honour the read/write DTO
-    /// split convention.
+    /// Objective: let a client list the wikis a person may read, bind a control to one, and know its release
+    /// mode. Constellation: <c>WikiClientRootReadDto</c> adds the caller's authoring flag. Invariant: read-only;
+    /// the owner and language are never writable through a DTO.
     /// </remarks>
     public class WikiReadDto : WikiWriteDto
     {
+        /// <summary>The kind of subject that owns the wiki.</summary>
+        public WikiSubjectKind SubjectKind { get; set; }
+
+        /// <summary>The owning subject's id.</summary>
+        public Guid SubjectId { get; set; }
+
+        /// <summary>The wiki's language, or <c>und</c> for a language-neutral wiki.</summary>
+        public string CultureCode { get; set; } = string.Empty;
+
+        /// <summary>Whether a save releases at once or saves a draft.</summary>
+        public WikiReleaseMode ReleaseMode { get; set; }
+
+        /// <summary>Whether a draft must pass review before release.</summary>
+        public bool RequiresReview { get; set; }
+
+        /// <summary>Whether the wiki is system content (saved in two places).</summary>
+        public bool IsSystemContent { get; set; }
     }
 }

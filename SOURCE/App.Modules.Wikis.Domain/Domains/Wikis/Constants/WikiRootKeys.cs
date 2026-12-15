@@ -51,6 +51,9 @@ namespace App.Modules.Wikis.Domain.Domains.Wikis.Constants
         /// </summary>
         public const string Settings = "settings";
 
+        /// <summary>The platform's help wiki.</summary>
+        public const string Help = WikiDomainConstants.HelpWikiKey;
+
         /// <summary>
         /// All shipped wiki root keys, in deterministic mount-key order. Used as
         /// the stable, ordered seed input for the <c>HasData()</c> projection so
@@ -61,6 +64,7 @@ namespace App.Modules.Wikis.Domain.Domains.Wikis.Constants
         {
             Commons,
             Developers,
+            Help,
             Intranet,
             Repo1,
             Resources,

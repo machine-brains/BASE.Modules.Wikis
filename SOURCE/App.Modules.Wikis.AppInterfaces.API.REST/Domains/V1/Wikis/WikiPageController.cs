@@ -1,55 +1,46 @@
-using App.Modules.Wikis.Application.Domains.Wikis.Services;
-using App.Modules.Wikis.Interfaces.API.REST.Constants;
 using App.Modules.Sys.Interfaces.Controllers.Base;
+using App.Modules.Wikis.Application.Domains.Wikis.Services;
+using App.Modules.Wikis.Application.Domains.Wikis.Structures.InTransit.Dtos;
+using App.Modules.Wikis.Interfaces.API.REST.Constants;
 using Microsoft.AspNetCore.Http;
 using Microsoft.AspNetCore.Mvc;
-using App.Modules.Wikis.Application.Domains.Wikis.Structures.InTransit.Dtos;
 
 namespace App.Modules.Wikis.Interfaces.API.REST.Domains.V1.Wikis
 {
     /// <summary>
-    /// REST API controller for WikiPage operations.
+    /// REST surface for wiki pages: read-only lists plus the access-checked actions that read, save, publish,
+    /// move and restore text.
     /// </summary>
     /// <remarks>
-    /// Inherits the standard CRUST endpoints from
-    /// <see cref="CrudStateControllerBase{TReadDto,TCreateDto,TUpdateDto}"/>.
-    /// OData provides filtering, paging, and sorting; global middleware enforces
-    /// MaxTop. The composed page list/content/save actions also use the Wiki
-    /// application service's share-based ACL checks; save authorization is
-    /// repeated at the application boundary.
     /// <para>
-    /// In addition to the inherited CRUST surface (which returns the thin page
-    /// row), this controller exposes a server-composed single-GET render
-    /// projection (<c>{id}/content</c> and a path-addressed variant) so a reader
-    /// renders a page from one call rather than chaining page → current version →
-    /// body-bytes requests.
+    /// Objective: there is no general create or update route for pages (ADR-044 decision 5); the CRUD write routes
+    /// are not inherited, because they skipped the wiki's own access rules. Every write goes through an action
+    /// that <see cref="IWikiPageApplicationService"/> authorises.
+    /// </para>
+    /// <para>
+    /// Constellation: Controller -> <see cref="IWikiPageApplicationService"/>. GetAll is
+    /// <see cref="GetByWikiAsync"/>; GetOne is the two content reads; Save is <see cref="SaveContentAsync"/>.
+    /// Invariant: the controller only adapts HTTP: a denial is 403, a missing or hidden page 404, an edit conflict
+    /// 409.
     /// </para>
     /// </remarks>
     [Route(ApiRoutes.Rest.V1.WikiPages.Base)]
     public class WikiPageController
-        : CrudStateControllerBase<WikiPageReadDto, WikiPageWriteDto, WikiPageWriteDto>
+        : ReadControllerBase<WikiPageReadDto>
     {
         private readonly IWikiPageApplicationService _service;
 
-        /// <summary>
-        /// Initializes a new instance of the <see cref="WikiPageController"/> class.
-        /// </summary>
-        /// <param name="service">The WikiPage application service.</param>
+        /// <summary>Initialises a new instance of the <see cref="WikiPageController"/> class.</summary>
+        /// <param name="service">The page application service.</param>
         public WikiPageController(IWikiPageApplicationService service)
             : base(service)
         {
             this._service = service;
         }
 
-        /// <summary>
-        /// Lists readable thin page rows for one Wiki root, ordered by
-        /// canonical path for stable client-side tree construction. Each row
-        /// includes the server-computed authoring capability for the caller.
-        /// </summary>
-        /// <param name="wikiId">The owning wiki root id.</param>
+        /// <summary>Lists the pages of a wiki the caller may see.</summary>
+        /// <param name="wikiId">The wiki id.</param>
         /// <param name="cancellationToken">Cancellation token.</param>
-        /// <returns>The ordered page rows for the wiki root.</returns>
-        /// <response code="200">The ordered page rows.</response>
         [HttpGet(ApiRoutes.Rest.V1.WikiPages.ByWikiAction)]
         [ProducesResponseType(200)]
         public async Task<ActionResult<IReadOnlyList<WikiPageReadDto>>> GetByWikiAsync(
@@ -59,24 +50,12 @@ namespace App.Modules.Wikis.Interfaces.API.REST.Domains.V1.Wikis
             IReadOnlyList<WikiPageReadDto> pages = await this._service
                 .GetPagesByWikiAsync(wikiId, cancellationToken)
                 .ConfigureAwait(false);
-
             return this.Ok(pages);
         }
 
-        /// <summary>
-        /// Gets the server-composed render projection for a page by its id:
-        /// page addressing/metadata plus the current published version's
-        /// metadata and inline body text.
-        /// </summary>
-        /// <param name="id">The page id from the route.</param>
+        /// <summary>Reads a page by id.</summary>
+        /// <param name="id">The page id.</param>
         /// <param name="cancellationToken">Cancellation token.</param>
-        /// <returns>
-        /// The composed <see cref="WikiPageContentReadDto"/>. A page that exists
-        /// but has no published version returns with
-        /// <see cref="WikiPageContentReadDto.HasContent"/> = <c>false</c>.
-        /// </returns>
-        /// <response code="200">The composed page content.</response>
-        /// <response code="404">No readable page exists with that id.</response>
         [HttpGet(ApiRoutes.Rest.V1.WikiPages.ContentByIdAction)]
         [ProducesResponseType(200)]
         [ProducesResponseType(404)]
@@ -87,7 +66,6 @@ namespace App.Modules.Wikis.Interfaces.API.REST.Domains.V1.Wikis
             WikiPageContentReadDto? content = await this._service
                 .GetContentByIdAsync(id, cancellationToken)
                 .ConfigureAwait(false);
-
             if (content is null)
             {
                 return this.NotFound();
@@ -96,28 +74,10 @@ namespace App.Modules.Wikis.Interfaces.API.REST.Domains.V1.Wikis
             return content;
         }
 
-        /// <summary>
-        /// Gets the server-composed render projection for a page by its
-        /// canonical DokuWiki-style path within a Wiki root. A missing path in
-        /// a readable Wiki returns a create invitation with its authoring
-        /// capability; unreadable or unknown Wikis remain not found.
-        /// </summary>
-        /// <param name="wikiId">The owning wiki root id from the route.</param>
-        /// <param name="path">
-        /// The full slash-shaped page path from the catch-all route segment
-        /// (e.g. <c>engineering/onboarding/setup</c>).
-        /// </param>
+        /// <summary>Reads a page by wiki and path.</summary>
+        /// <param name="wikiId">The wiki id.</param>
+        /// <param name="path">The page path.</param>
         /// <param name="cancellationToken">Cancellation token.</param>
-        /// <returns>
-        /// The composed <see cref="WikiPageContentReadDto"/>. A path whose page
-        /// does not exist yet returns with
-        /// <see cref="WikiPageContentReadDto.Id"/> equal to
-        /// <see cref="Guid.Empty"/> and
-        /// <see cref="WikiPageContentReadDto.HasContent"/> = <c>false</c>, so
-        /// the client can show the create invitation and gate Edit.
-        /// </returns>
-        /// <response code="200">The composed page content (may be a create invitation).</response>
-        /// <response code="404">The Wiki does not exist or the caller cannot read it.</response>
         [HttpGet(ApiRoutes.Rest.V1.WikiPages.ContentByPathAction)]
         [ProducesResponseType(200)]
         [ProducesResponseType(404)]
@@ -129,7 +89,6 @@ namespace App.Modules.Wikis.Interfaces.API.REST.Domains.V1.Wikis
             WikiPageContentReadDto? content = await this._service
                 .GetContentByPathAsync(wikiId, path, cancellationToken)
                 .ConfigureAwait(false);
-
             if (content is null)
             {
                 return this.NotFound();
@@ -138,37 +97,155 @@ namespace App.Modules.Wikis.Interfaces.API.REST.Domains.V1.Wikis
             return content;
         }
 
-        /// <summary>
-        /// Saves an edit to a page's content: stores the submitted body, appends
-        /// a new immutable version, and repoints the page's current pointer. When
-        /// no page exists at the submitted wiki/path it is created first
-        /// (DokuWiki-style "create this page").
-        /// </summary>
-        /// <param name="request">The content to save (addressing + body).</param>
+        /// <summary>Saves text at a path: the live page in Direct mode, the draft in Draft mode.</summary>
+        /// <param name="request">The save request.</param>
         /// <param name="cancellationToken">Cancellation token.</param>
-        /// <returns>
-        /// The composed <see cref="WikiPageContentReadDto"/> for the saved page,
-        /// reflecting the newly published version and its inline body.
-        /// </returns>
-        /// <response code="200">The composed page content after the save.</response>
         [HttpPost(ApiRoutes.Rest.V1.WikiPages.SaveContentAction)]
         [ProducesResponseType(200)]
+        [ProducesResponseType(400)]
         [ProducesResponseType(403)]
-        public async Task<ActionResult<WikiPageContentReadDto>> SaveContentAsync(
+        [ProducesResponseType(409)]
+        public Task<ActionResult<WikiPageContentReadDto>> SaveContentAsync(
             [FromBody] WikiPageContentWriteDto request,
+            CancellationToken cancellationToken = default)
+        {
+            return this.GuardedAsync(() => this._service.SaveContentAsync(request, cancellationToken));
+        }
+
+        /// <summary>Submits an open draft for review.</summary>
+        /// <param name="id">The page id.</param>
+        /// <param name="cancellationToken">Cancellation token.</param>
+        [HttpPost(ApiRoutes.Rest.V1.WikiPages.SubmitForReviewAction)]
+        [ProducesResponseType(200)]
+        [ProducesResponseType(403)]
+        [ProducesResponseType(409)]
+        public Task<ActionResult<WikiPageContentReadDto>> SubmitForReviewAsync(
+            Guid id,
+            CancellationToken cancellationToken = default)
+        {
+            return this.GuardedAsync(() => this._service.SubmitForReviewAsync(id, cancellationToken));
+        }
+
+        /// <summary>Releases the open draft so readers see it.</summary>
+        /// <param name="id">The page id.</param>
+        /// <param name="force">Release even though the live page changed after the draft began.</param>
+        /// <param name="cancellationToken">Cancellation token.</param>
+        [HttpPost(ApiRoutes.Rest.V1.WikiPages.ReleaseAction)]
+        [ProducesResponseType(200)]
+        [ProducesResponseType(403)]
+        [ProducesResponseType(409)]
+        public Task<ActionResult<WikiPageContentReadDto>> ReleaseAsync(
+            Guid id,
+            [FromQuery] bool force = false,
+            CancellationToken cancellationToken = default)
+        {
+            return this.GuardedAsync(() => this._service.ReleaseAsync(id, force, cancellationToken));
+        }
+
+        /// <summary>Discards the open draft.</summary>
+        /// <param name="id">The page id.</param>
+        /// <param name="cancellationToken">Cancellation token.</param>
+        [HttpPost(ApiRoutes.Rest.V1.WikiPages.DiscardDraftAction)]
+        [ProducesResponseType(200)]
+        [ProducesResponseType(403)]
+        public Task<ActionResult<WikiPageContentReadDto>> DiscardDraftAsync(
+            Guid id,
+            CancellationToken cancellationToken = default)
+        {
+            return this.GuardedAsync(() => this._service.DiscardDraftAsync(id, cancellationToken));
+        }
+
+        /// <summary>Moves a page and every page beneath it to a new path.</summary>
+        /// <param name="request">The move request.</param>
+        /// <param name="cancellationToken">Cancellation token.</param>
+        [HttpPost(ApiRoutes.Rest.V1.WikiPages.MoveAction)]
+        [ProducesResponseType(204)]
+        [ProducesResponseType(403)]
+        [ProducesResponseType(404)]
+        public async Task<IActionResult> MoveAsync(
+            [FromBody] WikiPageMoveRequestDto request,
             CancellationToken cancellationToken = default)
         {
             try
             {
-                WikiPageContentReadDto content = await this._service
-                    .SaveContentAsync(request, cancellationToken)
-                    .ConfigureAwait(false);
-
-                return content;
+                bool moved = await this._service.MoveAsync(request, cancellationToken).ConfigureAwait(false);
+                return moved ? this.NoContent() : this.NotFound();
             }
             catch (UnauthorizedAccessException exception)
             {
                 return this.StatusCode(StatusCodes.Status403Forbidden, exception.Message);
+            }
+            catch (ArgumentException exception)
+            {
+                return this.BadRequest(exception.Message);
+            }
+        }
+
+        /// <summary>Lists a page's earlier states, newest first.</summary>
+        /// <param name="id">The page id.</param>
+        /// <param name="cancellationToken">Cancellation token.</param>
+        [HttpGet(ApiRoutes.Rest.V1.WikiPages.HistoryAction)]
+        [ProducesResponseType(200)]
+        [ProducesResponseType(404)]
+        public async Task<ActionResult<IReadOnlyList<WikiPageHistoryEntryDto>>> GetHistoryAsync(
+            Guid id,
+            CancellationToken cancellationToken = default)
+        {
+            IReadOnlyList<WikiPageHistoryEntryDto>? history = await this._service
+                .GetHistoryAsync(id, cancellationToken)
+                .ConfigureAwait(false);
+            if (history is null)
+            {
+                return this.NotFound();
+            }
+
+            return this.Ok(history);
+        }
+
+        /// <summary>Saves an earlier state's text as a new current state.</summary>
+        /// <param name="id">The page id.</param>
+        /// <param name="validFromUtc">The <c>ValidFromUtc</c> of the history entry to restore.</param>
+        /// <param name="cancellationToken">Cancellation token.</param>
+        [HttpPost(ApiRoutes.Rest.V1.WikiPages.RestoreAction)]
+        [ProducesResponseType(200)]
+        [ProducesResponseType(404)]
+        public async Task<ActionResult<WikiPageContentReadDto>> RestoreFromHistoryAsync(
+            Guid id,
+            [FromQuery] DateTime validFromUtc,
+            CancellationToken cancellationToken = default)
+        {
+            WikiPageContentReadDto? restored = await this._service
+                .RestoreFromHistoryAsync(id, validFromUtc, cancellationToken)
+                .ConfigureAwait(false);
+            if (restored is null)
+            {
+                return this.NotFound();
+            }
+
+            return restored;
+        }
+
+        private async Task<ActionResult<WikiPageContentReadDto>> GuardedAsync(Func<Task<WikiPageContentReadDto>> action)
+        {
+            try
+            {
+                return await action().ConfigureAwait(false);
+            }
+            catch (UnauthorizedAccessException exception)
+            {
+                return this.StatusCode(StatusCodes.Status403Forbidden, exception.Message);
+            }
+            catch (WikiEditConflictException exception)
+            {
+                return this.Conflict(exception.Message);
+            }
+            catch (ArgumentException exception)
+            {
+                return this.BadRequest(exception.Message);
+            }
+            catch (InvalidOperationException exception)
+            {
+                return this.Conflict(exception.Message);
             }
         }
     }

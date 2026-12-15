@@ -138,59 +138,17 @@ namespace App.Modules.Wikis.Domain.Domains.Wikis.Constants
         /// </summary>
         public const string DrawioRenderMediaType = "image/svg+xml";
 
-        /// <summary>
-        /// The shipped default authoritative body storage sink for new page
-        /// versions (ADR-018N). Reused as the seed default on
-        /// <see cref="Configuration.Implementations.WikiConfigurationsGroup.BodyStoragePrimarySink"/>.
-        /// <para>
-        /// <c>Database</c> by design: it is transactional with the version row,
-        /// is directly full-text indexable (ADR-018 §3.5 / feature F23), and is
-        /// the simplest, dev-friendly default. Large deployments move bodies out
-        /// of the relational backup by switching to the object-store or
-        /// file-system sink.
-        /// </para>
-        /// </summary>
-        public const string DefaultBodyStoragePrimarySink = nameof(Enums.WikiBodyStorageSinkKind.Database);
 
-        /// <summary>
-        /// The container-relative path prefix under which wiki page-version
-        /// <em>body</em> blobs are stored when the object-store body sink is
-        /// active, e.g. <c>wikis/bodies/{blobId}.{ext}</c>.
-        /// <para>
-        /// Deliberately distinct from <see cref="MediaBlobPathPrefix"/> so a
-        /// version body and a media asset can never collide in the store, and so
-        /// the two lifecycles stay operationally separable. As with media, the
-        /// path is recomputed from the immutable body locator and never persisted
-        /// as a separate column.
-        /// </para>
-        /// </summary>
-        public const string BodyBlobPathPrefix = "wikis/bodies";
+        /// <summary>The language code of a language-neutral wiki (the same word the Views mirror uses).</summary>
+        public const string NeutralCultureCode = "und";
 
-        /// <summary>
-        /// The IANA media type a version body blob is stored under by the
-        /// object-store body sink. A body is authored text in a declared content
-        /// format (ADR-018E); it is stored and served as <c>text/plain</c> while
-        /// the authoritative format remains the version's <c>ContentFormatKey</c>,
-        /// not this transport media type.
-        /// </summary>
-        public const string BodyObjectStoreMediaType = "text/plain";
+        /// <summary>Default folder inside BASE.Contents for the platform's own wikis.</summary>
+        public const string DefaultMirrorAppRoot = "Wiki";
 
-        /// <summary>
-        /// The container-relative path prefix under which wiki page-version
-        /// bodies are written when the file-system content-repository body sink
-        /// is active, relative to the configured external content-repository root
-        /// (ADR-018N §2.2). The leaf path is derived from the wiki key, slug, and
-        /// version number so a human (or Git tool) browsing the repo sees a
-        /// recognisable per-page history.
-        /// </summary>
-        public const string FileSystemBodyPathPrefix = "wikis";
+        /// <summary>Default folder inside BASE.Contents for system-shipped module wikis, kept apart from the platform's own.</summary>
+        public const string DefaultMirrorModuleRoot = "ModuleWiki";
 
-        /// <summary>
-        /// The file extension applied to a file-system body file. Bodies are
-        /// text in a declared content format (ADR-018E); the extension is for
-        /// repo readability only — the authoritative format is the version's
-        /// <c>ContentFormatKey</c>, never the file suffix.
-        /// </summary>
-        public const string FileSystemBodyFileExtension = "txt";
+        /// <summary>The key of the platform's help wiki.</summary>
+        public const string HelpWikiKey = "help";
     }
 }

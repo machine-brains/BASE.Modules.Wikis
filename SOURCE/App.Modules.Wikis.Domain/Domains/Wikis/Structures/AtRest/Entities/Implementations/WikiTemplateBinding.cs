@@ -31,8 +31,7 @@ namespace App.Modules.Wikis.Domain.Domains.Wikis.Entities.Implementations
         /// (which is itself owned by the wiki), so adding a second direct
         /// <c>Wiki -&gt; Binding</c> cascade would create multiple cascade paths
         /// that SQL Server rejects. This scalar is kept purely as a denormalised
-        /// scope/query key, mirroring the <c>WikiPage.CurrentVersionId</c>
-        /// "plain id to avoid a cycle" precedent.
+        /// scope/query key, following the "plain id to avoid a cycle" precedent.
         /// </para>
         /// </summary>
         public Guid WikiId { get; set; }

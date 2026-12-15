@@ -1,24 +1,29 @@
 namespace App.Modules.Wikis.Application.Domains.Wikis.Structures.InTransit.Dtos
 {
     /// <summary>
-    /// Client navigation projection of a readable Wiki root.
+    /// A wiki the caller may read, with the caller's authoring rights and, when a language was asked for, whether
+    /// the wiki returned is a fallback.
     /// </summary>
     /// <remarks>
-    /// Objective: expose whether the current principal may create a top-level
-    /// page, including when the Wiki has no page rows. The neighbouring
-    /// `WikiApplicationService` composes this DTO with
-    /// `IWikiAccessAuthorizationService`; the explicit map owns persisted Wiki
-    /// fields and the application service owns `CanAuthor`. This capability is
-    /// request-specific, never persisted, and never replaces write-time checks.
-    /// A separate projection is used instead of adding principal-specific
-    /// state to the generic `WikiReadDto`.
+    /// Objective: one list item for a wiki directory and for a bound control. Constellation: produced by
+    /// <c>IWikiApplicationService.GetClientRootsAsync</c> and <c>ResolveAsync</c>. Invariant: the rights are the
+    /// current caller's, computed on the server, never trusted from a client.
     /// </remarks>
     public class WikiClientRootReadDto : WikiReadDto
     {
-        /// <summary>
-        /// Gets or sets whether the current principal may author at this Wiki
-        /// root, including creating a top-level page.
-        /// </summary>
+        /// <summary>Whether the caller may read this wiki.</summary>
+        public bool CanRead { get; set; }
+
+        /// <summary>Whether the caller may author pages in this wiki.</summary>
         public bool CanAuthor { get; set; }
+
+        /// <summary>Whether the caller may release drafts in this wiki.</summary>
+        public bool CanRelease { get; set; }
+
+        /// <summary>
+        /// True when the language asked for was not available and this wiki, from the same family, was returned
+        /// instead (the client shows a "not yet translated" note).
+        /// </summary>
+        public bool IsCultureFallback { get; set; }
     }
 }

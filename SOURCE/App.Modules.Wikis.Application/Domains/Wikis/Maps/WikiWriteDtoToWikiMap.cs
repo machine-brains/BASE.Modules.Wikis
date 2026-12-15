@@ -1,19 +1,14 @@
-using App.Modules.Wikis.Domain.Domains.Wikis.Entities.Implementations;
 using App.Modules.Sys.Shared.ObjectMaps.Models.Implementations.Base;
 using App.Modules.Wikis.Application.Domains.Wikis.Structures.InTransit.Dtos;
+using App.Modules.Wikis.Domain.Domains.Wikis.Entities.Implementations;
 
 namespace App.Modules.Wikis.Application.Domains.Wikis.Maps
 {
-    /// <summary>
-    /// Reverse map: <see cref="WikiWriteDto"/> → <see cref="Wiki"/>.
-    /// Used for POST (create) and PUT (update) operations.
-    /// Discovered at startup via the object-map reflection scan.
-    /// </summary>
+    /// <summary>Maps the editable wiki fields onto a <see cref="Wiki"/>.</summary>
     /// <remarks>
-    /// Reverse maps only set the properties the DTO carries. Infrastructure
-    /// properties (timestamps, record state, audit fields) and navigation
-    /// collections remain at their entity defaults — the framework sets them on
-    /// save.
+    /// Objective: a general write can change a wiki's key, labels and enabled flag only. Invariant: the subject,
+    /// language, release mode and the system-content flag are ignored explicitly, so a write can never set
+    /// them (ADR-044).
     /// </remarks>
     public class WikiWriteDtoToWikiMap : ObjectMapBase<WikiWriteDto, Wiki>
     {
@@ -25,7 +20,12 @@ namespace App.Modules.Wikis.Application.Domains.Wikis.Maps
                 .MapKey()
                 .MapTitleAndDescription()
                 .MapEnabled()
-                .MapFrom(dest => dest.OwnerWorkspaceId, src => src.OwnerWorkspaceId);
+                .Ignore(dest => dest.SubjectKind)
+                .Ignore(dest => dest.SubjectId)
+                .Ignore(dest => dest.CultureCode)
+                .Ignore(dest => dest.ReleaseMode)
+                .Ignore(dest => dest.RequiresReview)
+                .Ignore(dest => dest.IsSystemContent);
         }
     }
 }

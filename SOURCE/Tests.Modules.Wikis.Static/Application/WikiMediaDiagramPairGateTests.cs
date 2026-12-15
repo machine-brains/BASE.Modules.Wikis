@@ -130,7 +130,9 @@ namespace Tests.Modules.Wikis.Static.Application
                 logger,
                 mediaUploadInfrastructureService,
                 objectStorageService,
-                accessAuthorizationService);
+                accessAuthorizationService,
+                WikiMediaTestRepositories.Wiki(),
+                WikiMediaTestRepositories.Pages());
 
             // Act --------------------------------------------------------------
             using MemoryStream source = new MemoryStream(sourceBytes);
@@ -206,7 +208,9 @@ namespace Tests.Modules.Wikis.Static.Application
                 logger,
                 mediaUploadInfrastructureService,
                 objectStorageService,
-                accessAuthorizationService);
+                accessAuthorizationService,
+                WikiMediaTestRepositories.Wiki(),
+                WikiMediaTestRepositories.Pages());
 
             WikiMediaWriteDto metadata = new WikiMediaWriteDto { WikiPageFK = pageId };
 
@@ -277,7 +281,9 @@ namespace Tests.Modules.Wikis.Static.Application
                 logger,
                 mediaUploadInfrastructureService,
                 objectStorageService,
-                accessAuthorizationService);
+                accessAuthorizationService,
+                WikiMediaTestRepositories.Wiki(),
+                WikiMediaTestRepositories.Pages());
 
             WikiMediaWriteDto metadata = new WikiMediaWriteDto
             {
@@ -358,7 +364,9 @@ namespace Tests.Modules.Wikis.Static.Application
                 logger,
                 mediaUploadInfrastructureService,
                 objectStorageService,
-                accessAuthorizationService);
+                accessAuthorizationService,
+                WikiMediaTestRepositories.Wiki(),
+                WikiMediaTestRepositories.Pages());
 
             // Act --------------------------------------------------------------
             WikiMediaReadDto? source =
@@ -410,7 +418,9 @@ namespace Tests.Modules.Wikis.Static.Application
                 logger,
                 mediaUploadInfrastructureService,
                 objectStorageService,
-                accessAuthorizationService);
+                accessAuthorizationService,
+                WikiMediaTestRepositories.Wiki(),
+                WikiMediaTestRepositories.Pages());
 
             // Act --------------------------------------------------------------
             WikiMediaReadDto? source =

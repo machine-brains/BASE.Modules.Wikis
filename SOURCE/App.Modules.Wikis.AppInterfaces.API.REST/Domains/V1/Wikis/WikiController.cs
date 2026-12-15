@@ -1,69 +1,46 @@
-using App.Modules.Wikis.Application.Domains.Wikis.Services;
-using App.Modules.Wikis.Interfaces.API.REST.Constants;
 using App.Modules.Sys.Interfaces.Controllers.Base;
-using Microsoft.AspNetCore.Authorization;
-using Microsoft.AspNetCore.Mvc;
+using App.Modules.Wikis.Application.Domains.Wikis.Services;
 using App.Modules.Wikis.Application.Domains.Wikis.Structures.InTransit.Dtos;
+using App.Modules.Wikis.Domain.Domains.Wikis.Enums;
+using App.Modules.Wikis.Interfaces.API.REST.Constants;
+using Microsoft.AspNetCore.Http;
+using Microsoft.AspNetCore.Mvc;
 
 namespace App.Modules.Wikis.Interfaces.API.REST.Domains.V1.Wikis
 {
     /// <summary>
-    /// REST API controller for Wiki root operations.
+    /// REST surface for wikis: read-only lists, language resolution and the one creation action.
     /// </summary>
     /// <remarks>
-    /// <b>No authorization attributes on this controller — this is intentional (ADR-027).</b>
-    /// Authorization is a property of the data, not of the endpoint. Reads through this
-    /// controller are filtered by the ADR-020 central pre-query handler against ADR-013
-    /// <c>Share</c> rows; writes are gated by the pre-commit handler in the same pipeline.
-    /// If the caller cannot see or write a row, the persistence layer refuses it — this
-    /// controller does not need to know. The client-roots projection additionally
-    /// filters by Wiki ACL Read and appends only the current principal's author
-    /// capability; it never exposes ACL rows. See ADR-027 for the full rationale, including
-    /// why <c>[Authorize]</c>, <c>[AllowAnonymous]</c>, <c>[DemandPermission]</c>, and
-    /// <c>[RequirePermission]</c> are forbidden here.
-    /// </remarks>
-    /// <remarks>
-    /// Inherits the standard CRUST endpoints from
-    /// <see cref="CrudStateControllerBase{TReadDto,TCreateDto,TUpdateDto}"/>.
-    /// OData provides filtering, paging, and sorting; global middleware enforces
-    /// MaxTop. Authorization is handled in the base controller via the service's
-    /// share-based policy resolution, not simplistic role attributes.
+    /// Objective: expose wikis without a general write route (ADR-044 decision 5). A wiki's owner, language and
+    /// system-content flag cannot be set through a generic create or update, so the create and update routes of
+    /// the CRUD base are not inherited; <see cref="EnsureAsync"/> is the only way a wiki is created and it asks the
+    /// subject's authority. Constellation: Controller -> <see cref="IWikiApplicationService"/>. Invariant: the
+    /// controller adapts HTTP only; every rule lives in the application service.
     /// </remarks>
     [Route(ApiRoutes.Rest.V1.Wikis.Base)]
     public class WikiController
-        : CrudStateControllerBase<WikiReadDto, WikiWriteDto, WikiWriteDto>
+        : ReadControllerBase<WikiReadDto>
     {
         private readonly IWikiApplicationService _wikiApplicationService;
 
-        /// <summary>
-        /// Initializes a new instance of the <see cref="WikiController"/> class.
-        /// </summary>
-        /// <param name="service">The Wiki application service.</param>
+        /// <summary>Initialises a new instance of the <see cref="WikiController"/> class.</summary>
+        /// <param name="service">The wiki application service.</param>
         public WikiController(IWikiApplicationService service)
             : base(service)
         {
             this._wikiApplicationService = service;
         }
 
-        /// <summary>
-        /// Returns the operator-configured client-side defaults for the wiki
-        /// host component: default store key, default slug, root document name,
-        /// and no-content message. No authentication is required because these
-        /// are display-only defaults needed before any session is established.
-        /// </summary>
-        /// <returns>A <see cref="WikiClientConfigReadDto"/> populated from <c>appsettings.json</c>.</returns>
+        /// <summary>Gets the client-facing wiki configuration.</summary>
         [HttpGet(ApiRoutes.Rest.V1.Wikis.ClientConfigAction)]
         public ActionResult<WikiClientConfigReadDto> GetClientConfig()
         {
             return this.Ok(this._wikiApplicationService.GetClientConfig());
         }
 
-        /// <summary>
-        /// Returns readable Wiki roots with server-computed root-authoring
-        /// capability for client navigation, including an empty page tree.
-        /// </summary>
+        /// <summary>Lists the enabled wikis the caller may read, with the caller's rights.</summary>
         /// <param name="cancellationToken">Cancellation token.</param>
-        /// <returns>Readable Wiki roots and the caller's root-level author capability.</returns>
         [HttpGet(ApiRoutes.Rest.V1.Wikis.ClientRootsAction)]
         [ProducesResponseType(200)]
         public async Task<ActionResult<IReadOnlyList<WikiClientRootReadDto>>> GetClientRootsAsync(
@@ -72,8 +49,59 @@ namespace App.Modules.Wikis.Interfaces.API.REST.Domains.V1.Wikis
             IReadOnlyList<WikiClientRootReadDto> roots = await this._wikiApplicationService
                 .GetClientRootsAsync(cancellationToken)
                 .ConfigureAwait(false);
-
             return this.Ok(roots);
+        }
+
+        /// <summary>Finds the wiki of a subject and key in the language the caller should read.</summary>
+        /// <param name="subjectKind">The subject kind.</param>
+        /// <param name="subjectId">The subject id.</param>
+        /// <param name="key">The wiki key.</param>
+        /// <param name="culture">The language asked for, if any.</param>
+        /// <param name="cancellationToken">Cancellation token.</param>
+        [HttpGet(ApiRoutes.Rest.V1.Wikis.ResolveAction)]
+        [ProducesResponseType(200)]
+        [ProducesResponseType(404)]
+        public async Task<ActionResult<WikiClientRootReadDto>> ResolveAsync(
+            [FromQuery] WikiSubjectKind subjectKind,
+            [FromQuery] Guid subjectId,
+            [FromQuery] string key,
+            [FromQuery] string? culture = null,
+            CancellationToken cancellationToken = default)
+        {
+            WikiClientRootReadDto? wiki = await this._wikiApplicationService
+                .ResolveAsync(subjectKind, subjectId, key, culture, cancellationToken)
+                .ConfigureAwait(false);
+            if (wiki is null)
+            {
+                return this.NotFound();
+            }
+
+            return wiki;
+        }
+
+        /// <summary>Makes sure a wiki exists for a subject, creating it when the subject's authority allows.</summary>
+        /// <param name="request">The request.</param>
+        /// <param name="cancellationToken">Cancellation token.</param>
+        [HttpPost(ApiRoutes.Rest.V1.Wikis.EnsureAction)]
+        [ProducesResponseType(200)]
+        [ProducesResponseType(400)]
+        [ProducesResponseType(403)]
+        public async Task<ActionResult<WikiClientRootReadDto>> EnsureAsync(
+            [FromBody] WikiEnsureRequestDto request,
+            CancellationToken cancellationToken = default)
+        {
+            try
+            {
+                return await this._wikiApplicationService.EnsureAsync(request, cancellationToken).ConfigureAwait(false);
+            }
+            catch (UnauthorizedAccessException exception)
+            {
+                return this.StatusCode(StatusCodes.Status403Forbidden, exception.Message);
+            }
+            catch (ArgumentException exception)
+            {
+                return this.BadRequest(exception.Message);
+            }
         }
     }
 }

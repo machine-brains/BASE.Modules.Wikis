@@ -18,7 +18,7 @@ namespace App.Modules.Wikis.Infrastructure.Migrations
 #pragma warning disable 612, 618
             modelBuilder
                 .HasDefaultSchema("wikis")
-                .HasAnnotation("ProductVersion", "10.0.10")
+                .HasAnnotation("ProductVersion", "10.0.16")
                 .HasAnnotation("Relational:MaxIdentifierLength", 128);
 
             SqlServerModelBuilderExtensions.UseIdentityColumns(modelBuilder);
@@ -163,6 +163,14 @@ namespace App.Modules.Wikis.Infrastructure.Migrations
                         .HasColumnOrder(4)
                         .HasComment("Gets or sets the UTC DateTime created on.");
 
+                    b.Property<string>("CultureCode")
+                        .IsRequired()
+                        .HasMaxLength(10)
+                        .IsUnicode(true)
+                        .HasColumnType("nvarchar(10)")
+                        .HasColumnOrder(16)
+                        .HasComment("The language of this wiki as a BCP-47 tag, or und for a language-neutral wiki.");
+
                     b.Property<string>("Description")
                         .HasMaxLength(4000)
                         .IsUnicode(true)
@@ -176,6 +184,11 @@ namespace App.Modules.Wikis.Infrastructure.Migrations
                         .HasDefaultValue(true)
                         .HasColumnOrder(13)
                         .HasComment("Get/Set whether the entity is enabled or not.");
+
+                    b.Property<bool>("IsSystemContent")
+                        .HasColumnType("bit")
+                        .HasColumnOrder(19)
+                        .HasComment("True only for the platform's own wikis and the wikis of system-shipped modules. Only these are saved in two places (database and BASE.Contents). Immutable; set by system code only.");
 
                     b.Property<string>("Key")
                         .IsRequired()
@@ -198,11 +211,6 @@ namespace App.Modules.Wikis.Infrastructure.Migrations
                         .HasColumnOrder(6)
                         .HasComment("Gets or sets the UTC DateTime when the record was last modified.");
 
-                    b.Property<Guid?>("OwnerWorkspaceId")
-                        .HasColumnType("uniqueidentifier")
-                        .HasColumnOrder(14)
-                        .HasComment("Opaque identifier for the related Owner Workspace aggregate.");
-
                     b.Property<int>("RecordMutability")
                         .HasColumnType("int")
                         .HasColumnOrder(2)
@@ -212,6 +220,16 @@ namespace App.Modules.Wikis.Infrastructure.Migrations
                         .HasColumnType("int")
                         .HasColumnOrder(3)
                         .HasComment("The state of the Record in terms of persistence.");
+
+                    b.Property<int>("ReleaseMode")
+                        .HasColumnType("int")
+                        .HasColumnOrder(17)
+                        .HasComment("Whether a save releases at once () or saves a draft.");
+
+                    b.Property<bool>("RequiresReview")
+                        .HasColumnType("bit")
+                        .HasColumnOrder(18)
+                        .HasComment("When true a draft must pass through ForReview before it can be released. Default false.");
 
                     b.Property<string>("StateChangedByPrincipalId")
                         .HasMaxLength(36)
@@ -224,6 +242,16 @@ namespace App.Modules.Wikis.Infrastructure.Migrations
                         .HasColumnType("datetimeoffset")
                         .HasColumnOrder(8)
                         .HasComment("Gets or sets the date when record state changed (nullable for soft delete).");
+
+                    b.Property<Guid>("SubjectId")
+                        .HasColumnType("uniqueidentifier")
+                        .HasColumnOrder(15)
+                        .HasComment("The owning subject's id (a plain aggregate id, no foreign key; the owner lives in another module).");
+
+                    b.Property<int>("SubjectKind")
+                        .HasColumnType("int")
+                        .HasColumnOrder(14)
+                        .HasComment("The kind of subject that owns this wiki.");
 
                     b.Property<DateTime>("SysEndTime")
                         .ValueGeneratedOnAddOrUpdate()
@@ -264,17 +292,18 @@ namespace App.Modules.Wikis.Infrastructure.Migrations
 
                     b.HasIndex("Key")
                         .IsUnique()
-                        .HasDatabaseName("IX_Wikis_Key");
-
-                    b.HasIndex("OwnerWorkspaceId")
-                        .HasDatabaseName("IX_Wiki_OwnerWorkspaceId");
+                        .HasDatabaseName("IX_Wiki_Key");
 
                     b.HasIndex("RecordState")
                         .HasDatabaseName("IX_Wikis_RecordState");
 
+                    b.HasIndex("SubjectKind", "SubjectId", "Key", "CultureCode")
+                        .IsUnique()
+                        .HasDatabaseName("UX_Wiki_SubjectKind_SubjectId_Key_CultureCode");
+
                     b.ToTable("Wikis", "wikis_wikis", t =>
                         {
-                            t.HasComment("A Wiki is a single, independently mountable wiki root (a \"space\"). It is the top of the page tree: every belongs to exactly one Wiki, and the is the stable mount key (the namespace segment used in wiki:{key}:{slug} cross-links and in routing). Multiple wikis can co-exist on the platform (per ADR-018H multi-root), so domain-neutral key + title + description is all that is modelled here; everything richer hangs off the pages.");
+                            t.HasComment("A Wiki is one wiki owned by one subject (a person, a project, the App or a module), in one language.");
                         });
 
                     b.ToTable(tb => tb.IsTemporal(ttb =>
@@ -321,6 +350,13 @@ namespace App.Modules.Wikis.Infrastructure.Migrations
                         .HasColumnType("datetimeoffset")
                         .HasColumnOrder(6)
                         .HasComment("Gets or sets the UTC DateTime when the record was last modified.");
+
+                    b.Property<string>("PathPrefix")
+                        .HasMaxLength(256)
+                        .IsUnicode(true)
+                        .HasColumnType("nvarchar(256)")
+                        .HasColumnOrder(13)
+                        .HasComment("The namespace (path prefix) this grant applies to within : the page at exactly this path and every page beneath it. null for a whole-wiki or page-scoped grant. Stored normalised, without leading or trailing separators.");
 
                     b.Property<string>("PermissionKey")
                         .IsRequired()
@@ -384,12 +420,12 @@ namespace App.Modules.Wikis.Infrastructure.Migrations
 
                     b.Property<Guid?>("WikiFK")
                         .HasColumnType("uniqueidentifier")
-                        .HasColumnOrder(13)
-                        .HasComment("FK to the root this grant applies to, when the grant is wiki-wide. null when the grant is page-scoped.");
+                        .HasColumnOrder(14)
+                        .HasComment("FK to the root this grant applies to, when the grant is wiki-wide or namespace-scoped. null when the grant is page-scoped.");
 
                     b.Property<Guid?>("WikiPageFK")
                         .HasColumnType("uniqueidentifier")
-                        .HasColumnOrder(14)
+                        .HasColumnOrder(15)
                         .HasComment("FK to the this grant applies to, when the grant is page-scoped. null when the grant is wiki-wide.");
 
                     b.HasKey("Id");
@@ -412,7 +448,7 @@ namespace App.Modules.Wikis.Infrastructure.Migrations
 
                     b.ToTable("WikiAcls", "wikis_wikis", t =>
                         {
-                            t.HasComment("An access-control entry binding a principal to a permission on a wiki scope, following the framework's share-based access pattern (a TenantId-per-row model is an explicit anti-pattern here). Access is granted by issuing WikiAcl rows to principals rather than by owning a tenant. The / pair identifies who the grant is for (User, Group, Workspace, or Everyone). Exactly one scope FK is populated: an ACL applies either to a whole () or to a single (); the page-level grant is the more specific override. Every resolver applies the reader's grants and must never act as an existence/content oracle for content the reader cannot see.");
+                            t.HasComment("An access-control entry binding a principal to a permission on a wiki scope, following the framework's share-based access pattern (a TenantId-per-row model is an explicit anti-pattern here).");
                         });
 
                     b.ToTable(tb => tb.IsTemporal(ttb =>
@@ -436,16 +472,16 @@ namespace App.Modules.Wikis.Infrastructure.Migrations
 
                     b.Property<Guid>("BlobId")
                         .HasColumnType("uniqueidentifier")
-                        .HasColumnOrder(12)
-                        .HasComment("Identifier of the immutable object-store blob holding the media bytes.");
+                        .HasColumnOrder(15)
+                        .HasComment("Identifier of the immutable blob in the object store.");
 
                     b.Property<string>("ContentHash")
                         .IsRequired()
-                        .HasMaxLength(256)
+                        .HasMaxLength(64)
                         .IsUnicode(true)
-                        .HasColumnType("nvarchar(256)")
-                        .HasColumnOrder(14)
-                        .HasComment("The content hash of the media blob, used for drift detection and to support re-verification of baked endorsement badges (ADR-018M).");
+                        .HasColumnType("nvarchar(64)")
+                        .HasColumnOrder(17)
+                        .HasComment("SHA-256 of the blob bytes (lower-case hex), the integrity anchor.");
 
                     b.Property<string>("CreatedByPrincipalId")
                         .IsRequired()
@@ -485,8 +521,13 @@ namespace App.Modules.Wikis.Infrastructure.Migrations
                         .HasMaxLength(256)
                         .IsUnicode(true)
                         .HasColumnType("nvarchar(256)")
-                        .HasColumnOrder(13)
-                        .HasComment("The IANA media (MIME) type of the blob, e.g. image/png or image/svg+xml.");
+                        .HasColumnOrder(16)
+                        .HasComment("The IANA media type of the blob, for example image/png.");
+
+                    b.Property<int>("MirrorState")
+                        .HasColumnType("int")
+                        .HasColumnOrder(18)
+                        .HasComment("Whether the file copy of this media matches this row (system wikis only).");
 
                     b.Property<int>("RecordMutability")
                         .HasColumnType("int")
@@ -500,8 +541,8 @@ namespace App.Modules.Wikis.Infrastructure.Migrations
 
                     b.Property<Guid?>("SourceMediaFK")
                         .HasColumnType("uniqueidentifier")
-                        .HasColumnOrder(15)
-                        .HasComment("Optional self-referential FK to the source media artifact this row was rendered from, used for the draw.io two-artifact pair (ADR-018, §10 of the body-storage implementation note). On a render artifact (e.g. a flattened image/svg+xml, see ) this points at the editable source artifact (e.g. the application/vnd.jgraph.mxfile, see ) the editor reopens for edit. On a source artifact (or any plain media) this is null. Navigable, so the suffix is FK, not Id. Keeping both artifacts as rows preserves a single ACL surface, a single immutable-blob lifecycle, and a single storage path derivation for the diagram pair.");
+                        .HasColumnOrder(14)
+                        .HasComment("For a draw.io render, the id of its editable source row; otherwise null.");
 
                     b.Property<string>("StateChangedByPrincipalId")
                         .HasMaxLength(36)
@@ -543,9 +584,15 @@ namespace App.Modules.Wikis.Infrastructure.Migrations
                         .HasColumnOrder(10)
                         .HasComment("The (display) title.");
 
-                    b.Property<Guid>("WikiPageFK")
+                    b.Property<Guid?>("WikiFK")
                         .HasColumnType("uniqueidentifier")
-                        .HasComment("FK to the owning this media is attached to. Navigable, so the suffix is FK, not Id.");
+                        .HasColumnOrder(13)
+                        .HasComment("FK to the owning wiki for wiki-wide media; null for page-scoped media.");
+
+                    b.Property<Guid?>("WikiPageFK")
+                        .HasColumnType("uniqueidentifier")
+                        .HasColumnOrder(12)
+                        .HasComment("FK to the owning page for page-scoped media; null for wiki-wide media.");
 
                     b.HasKey("Id");
 
@@ -559,12 +606,17 @@ namespace App.Modules.Wikis.Infrastructure.Migrations
                     b.HasIndex("SourceMediaFK")
                         .HasDatabaseName("IX_WikiMedia_SourceMediaFK");
 
+                    b.HasIndex("WikiFK")
+                        .HasDatabaseName("IX_WikiMedia_WikiFK");
+
                     b.HasIndex("WikiPageFK")
                         .HasDatabaseName("IX_WikiMedia_WikiPageFK");
 
                     b.ToTable("WikiMedia", "wikis_wikis", t =>
                         {
-                            t.HasComment("A media asset that lives in the vicinity of a (images, diagrams, baked badge images, draw.io SVG, etc.). Like page bodies, media is an immutable blob (ADR-018): \"replace\" means a new and a repoint, never an in-place mutation. This row is the addressable, ACL-able handle for the blob; the bytes themselves are held by the object store via Sys.Infrastructure.Media.");
+                            t.HasComment("A WikiMedia row is an immutable handle to a media blob (an image, a draw.io source, a draw.io render) that belongs either to one page or to the whole wiki.");
+
+                            t.HasCheckConstraint("CK_WikiMedia_ExactlyOneOwner", "([WikiPageFK] IS NOT NULL AND [WikiFK] IS NULL) OR ([WikiPageFK] IS NULL AND [WikiFK] IS NOT NULL)");
                         });
 
                     b.ToTable(tb => tb.IsTemporal(ttb =>
@@ -724,6 +776,29 @@ namespace App.Modules.Wikis.Infrastructure.Migrations
                         .HasColumnOrder(0)
                         .HasComment("Gets or sets the identifier.");
 
+                    b.Property<string>("Body")
+                        .IsRequired()
+                        .IsUnicode(true)
+                        .HasColumnType("nvarchar(max)")
+                        .HasColumnOrder(16)
+                        .HasComment("The live Markdown (or other declared format) text that readers see.");
+
+                    b.Property<string>("ContentFormatKey")
+                        .IsRequired()
+                        .HasMaxLength(256)
+                        .IsUnicode(true)
+                        .HasColumnType("nvarchar(256)")
+                        .HasColumnOrder(17)
+                        .HasComment("The declared content format of (for example markdown).");
+
+                    b.Property<string>("ContentHash")
+                        .IsRequired()
+                        .HasMaxLength(64)
+                        .IsUnicode(true)
+                        .HasColumnType("nvarchar(64)")
+                        .HasColumnOrder(18)
+                        .HasComment("SHA-256 (lower-case hex) of with line endings normalised to LF.");
+
                     b.Property<string>("CreatedByPrincipalId")
                         .IsRequired()
                         .HasMaxLength(36)
@@ -736,11 +811,6 @@ namespace App.Modules.Wikis.Infrastructure.Migrations
                         .HasColumnType("datetimeoffset")
                         .HasColumnOrder(4)
                         .HasComment("Gets or sets the UTC DateTime created on.");
-
-                    b.Property<Guid?>("CurrentVersionId")
-                        .HasColumnType("uniqueidentifier")
-                        .HasColumnOrder(16)
-                        .HasComment("Opaque identifier for the related Current Version aggregate.");
 
                     b.Property<string>("Description")
                         .HasMaxLength(4000)
@@ -769,9 +839,20 @@ namespace App.Modules.Wikis.Infrastructure.Migrations
                         .HasColumnOrder(6)
                         .HasComment("Gets or sets the UTC DateTime when the record was last modified.");
 
-                    b.Property<Guid?>("ParentWikiPageFK")
-                        .HasColumnType("uniqueidentifier")
-                        .HasComment("Optional FK to a parent . Non-authoritative for addressing. Ancestry is derived from (split on /); this column is retained only as an optional explicit parent link and is null for a top-level page. A page whose path-parent does not yet exist is valid (DokuWiki-style): navigating there yields a blank page that is an invitation to create it.");
+                    b.Property<int>("LifecycleState")
+                        .HasColumnType("int")
+                        .HasColumnOrder(19)
+                        .HasComment("Publishing state, from the app-wide : Draft (never released), ForReview or Released.");
+
+                    b.Property<int>("MirrorState")
+                        .HasColumnType("int")
+                        .HasColumnOrder(22)
+                        .HasComment("Whether the file copy of this page matches this row (system wikis only).");
+
+                    b.Property<DateTime?>("MirrorVerifiedOnUtc")
+                        .HasColumnType("datetime2")
+                        .HasColumnOrder(23)
+                        .HasComment("When the file copy was last read back and verified, or null.");
 
                     b.Property<string>("Path")
                         .IsRequired()
@@ -779,7 +860,7 @@ namespace App.Modules.Wikis.Infrastructure.Migrations
                         .IsUnicode(true)
                         .HasColumnType("nvarchar(256)")
                         .HasColumnOrder(14)
-                        .HasComment("The canonical, full namespace path of this page within its (e.g. engineering/onboarding/setup), unique within the wiki root. This is the single source of truth for addressing (DokuWiki-style): the prefix up to the last / is the \"namespace\" and the final segment is the leaf. There is no separate namespace entity. is merely the derived last segment of this path. Path is canonical and may itself be non-URL-safe; the render layer is responsible for URL-mangling it for safe links and copy. Full-text/prefix search runs against this field.");
+                        .HasComment("The canonical full path of this page within its wiki (for example engineering/onboarding/setup), unique within the wiki.");
 
                     b.Property<int>("RecordMutability")
                         .HasColumnType("int")
@@ -791,13 +872,25 @@ namespace App.Modules.Wikis.Infrastructure.Migrations
                         .HasColumnOrder(3)
                         .HasComment("The state of the Record in terms of persistence.");
 
+                    b.Property<DateTime?>("ReleasedOnUtc")
+                        .HasColumnType("datetime2")
+                        .HasColumnOrder(20)
+                        .HasComment("When this page was last released, or null if it never has been.");
+
+                    b.Property<string>("SeedHash")
+                        .HasMaxLength(64)
+                        .IsUnicode(true)
+                        .HasColumnType("nvarchar(64)")
+                        .HasColumnOrder(21)
+                        .HasComment("The hash of the text a module bundle last shipped for this page, or null if none did.");
+
                     b.Property<string>("Slug")
                         .IsRequired()
                         .HasMaxLength(256)
                         .IsUnicode(true)
                         .HasColumnType("nvarchar(256)")
                         .HasColumnOrder(15)
-                        .HasComment("The derived last segment (leaf) of , unique within its . Retained for routing and wiki:{key}:{slug} cross-links; it is computed from and is not an independent authority.");
+                        .HasComment("The derived last segment of ; not an independent authority.");
 
                     b.Property<string>("StateChangedByPrincipalId")
                         .HasMaxLength(36)
@@ -842,12 +935,9 @@ namespace App.Modules.Wikis.Infrastructure.Migrations
                     b.Property<Guid>("WikiFK")
                         .HasColumnType("uniqueidentifier")
                         .HasColumnOrder(13)
-                        .HasComment("FK to the owning root. Navigable, so the suffix is FK, not Id.");
+                        .HasComment("FK to the owning .");
 
                     b.HasKey("Id");
-
-                    b.HasIndex("CurrentVersionId")
-                        .HasDatabaseName("IX_WikiPage_CurrentVersionId");
 
                     b.HasIndex("Enabled")
                         .HasDatabaseName("IX_WikiPage_Enabled");
@@ -856,24 +946,22 @@ namespace App.Modules.Wikis.Infrastructure.Migrations
                         .IsUnique()
                         .HasDatabaseName("IX_WikiPages_Id");
 
-                    b.HasIndex("ParentWikiPageFK");
-
                     b.HasIndex("Path")
-                        .HasDatabaseName("IX_WikiPages_Path");
+                        .HasDatabaseName("IX_WikiPage_Path");
 
                     b.HasIndex("RecordState")
                         .HasDatabaseName("IX_WikiPages_RecordState");
 
                     b.HasIndex("WikiFK", "Path")
                         .IsUnique()
-                        .HasDatabaseName("IX_WikiPages_WikiFK_Path");
+                        .HasDatabaseName("UX_WikiPage_WikiFK_Path");
 
                     b.HasIndex("WikiFK", "Slug")
-                        .HasDatabaseName("IX_WikiPages_WikiFK_Slug");
+                        .HasDatabaseName("IX_WikiPage_WikiFK_Slug");
 
                     b.ToTable("WikiPages", "wikis_wikis", t =>
                         {
-                            t.HasComment("A WikiPage is the stable identity of a page within a . It is deliberately thin: it owns the addressing (the canonical ) and points at the current published version, but it carries no body text. All body content is immutable and lives in rows (ADR-018 immutable-blob invariant), so \"editing a page\" never mutates this row's content — it appends a new version and repoints . Addressing is DokuWiki-style: is the source of truth (prefix = namespace, last segment = leaf). is the derived leaf and is an optional, non-authoritative explicit parent link — ancestry and children are derived from the path.");
+                            t.HasComment("A WikiPage is one page of a : its address, its live (released) text and its publishing state.");
                         });
 
                     b.ToTable(tb => tb.IsTemporal(ttb =>
@@ -888,33 +976,43 @@ namespace App.Modules.Wikis.Infrastructure.Migrations
                             }));
                 });
 
-            modelBuilder.Entity("App.Modules.Wikis.Domain.Domains.Wikis.Entities.Implementations.WikiPageVersion", b =>
+            modelBuilder.Entity("App.Modules.Wikis.Domain.Domains.Wikis.Entities.Implementations.WikiPageDraft", b =>
                 {
                     b.Property<Guid>("Id")
                         .HasColumnType("uniqueidentifier")
                         .HasColumnOrder(0)
                         .HasComment("Gets or sets the identifier.");
 
-                    b.Property<Guid>("BodyBlobId")
-                        .HasColumnType("uniqueidentifier")
-                        .HasColumnOrder(12)
-                        .HasComment("The sink-agnostic body locator for this version's raw body bytes (ADR-018N §2.6). Its concrete meaning depends on the active body sink: the PK of the WikiPageVersionBody satellite row (Database sink), the object-store blob id (ObjectStore sink), or a deterministic handle from which the content-repo file path is derived (FileSystem sink). Replacing content means a new locator on a new version row, never a mutation of an existing one.");
+                    b.Property<string>("BasedOnContentHash")
+                        .IsRequired()
+                        .HasMaxLength(64)
+                        .IsUnicode(true)
+                        .HasColumnType("nvarchar(64)")
+                        .HasColumnOrder(17)
+                        .HasComment("The live page's ContentHash when this draft was started (empty for a new page).");
+
+                    b.Property<string>("Body")
+                        .IsRequired()
+                        .IsUnicode(true)
+                        .HasColumnType("nvarchar(max)")
+                        .HasColumnOrder(14)
+                        .HasComment("The draft text.");
 
                     b.Property<string>("ContentFormatKey")
                         .IsRequired()
                         .HasMaxLength(256)
                         .IsUnicode(true)
                         .HasColumnType("nvarchar(256)")
-                        .HasColumnOrder(14)
-                        .HasComment("The declared content format of the body (e.g. markdown), per the ADR-018E content-format DSL. Stored as a key so the parser-selection seam can resolve the right parser without a hard enum dependency at this layer.");
+                        .HasColumnOrder(15)
+                        .HasComment("The declared content format of .");
 
                     b.Property<string>("ContentHash")
                         .IsRequired()
-                        .HasMaxLength(256)
+                        .HasMaxLength(64)
                         .IsUnicode(true)
-                        .HasColumnType("nvarchar(256)")
-                        .HasColumnOrder(13)
-                        .HasComment("The content hash of the body. Computed identically across every body sink so a mirrored copy can be verified equal; used for staleness/drift detection and as the subject a verifiable endorsement (ADR-018M) is pinned to.");
+                        .HasColumnType("nvarchar(64)")
+                        .HasColumnOrder(16)
+                        .HasComment("SHA-256 (lower-case hex) of with line endings normalised to LF.");
 
                     b.Property<string>("CreatedByPrincipalId")
                         .IsRequired()
@@ -929,6 +1027,18 @@ namespace App.Modules.Wikis.Infrastructure.Migrations
                         .HasColumnOrder(4)
                         .HasComment("Gets or sets the UTC DateTime created on.");
 
+                    b.Property<string>("Description")
+                        .HasMaxLength(4000)
+                        .IsUnicode(true)
+                        .HasColumnType("nvarchar(4000)")
+                        .HasColumnOrder(11)
+                        .HasComment("The textual Description.");
+
+                    b.Property<bool>("IsOpen")
+                        .HasColumnType("bit")
+                        .HasColumnOrder(13)
+                        .HasComment("True while a working copy exists. Release and discard clear the text and set this false rather than deleting the row, so the unique one-draft-per-page index and logical deletion never conflict and a later draft reuses the same row.");
+
                     b.Property<string>("LastModifiedByPrincipalId")
                         .IsRequired()
                         .HasMaxLength(36)
@@ -941,6 +1051,21 @@ namespace App.Modules.Wikis.Infrastructure.Migrations
                         .HasColumnType("datetimeoffset")
                         .HasColumnOrder(6)
                         .HasComment("Gets or sets the UTC DateTime when the record was last modified.");
+
+                    b.Property<int>("LifecycleState")
+                        .HasColumnType("int")
+                        .HasColumnOrder(18)
+                        .HasComment("The draft's own state: Draft while being written, ForReview once submitted when the wiki requires review. Saving a draft always resets it to Draft.");
+
+                    b.Property<int>("MirrorState")
+                        .HasColumnType("int")
+                        .HasColumnOrder(19)
+                        .HasComment("Whether the file copy of this draft matches this row (system wikis only).");
+
+                    b.Property<DateTime?>("MirrorVerifiedOnUtc")
+                        .HasColumnType("datetime2")
+                        .HasColumnOrder(20)
+                        .HasComment("When the file copy was last read back and verified, or null.");
 
                     b.Property<int>("RecordMutability")
                         .HasColumnType("int")
@@ -964,18 +1089,6 @@ namespace App.Modules.Wikis.Infrastructure.Migrations
                         .HasColumnOrder(8)
                         .HasComment("Gets or sets the date when record state changed (nullable for soft delete).");
 
-                    b.Property<DateTime>("SysEndTime")
-                        .ValueGeneratedOnAddOrUpdate()
-                        .HasColumnType("datetime2")
-                        .HasColumnName("SysEndTime")
-                        .HasComment("Stores the Sys End Time value for the Wiki Page Version record.");
-
-                    b.Property<DateTime>("SysStartTime")
-                        .ValueGeneratedOnAddOrUpdate()
-                        .HasColumnType("datetime2")
-                        .HasColumnName("SysStartTime")
-                        .HasComment("Stores the Sys Start Time value for the Wiki Page Version record.");
-
                     b.Property<byte[]>("Timestamp")
                         .IsConcurrencyToken()
                         .IsRequired()
@@ -984,161 +1097,36 @@ namespace App.Modules.Wikis.Infrastructure.Migrations
                         .HasColumnOrder(1)
                         .HasComment("Gets or sets the datastore concurrency check timestamp.");
 
-                    b.Property<int>("VersionNumber")
-                        .HasColumnType("int")
-                        .HasColumnOrder(11)
-                        .HasComment("Monotonic version number within the page (1-based). Combined with it uniquely identifies a revision.");
+                    b.Property<string>("Title")
+                        .IsRequired()
+                        .HasMaxLength(128)
+                        .IsUnicode(true)
+                        .HasColumnType("nvarchar(128)")
+                        .HasColumnOrder(10)
+                        .HasComment("The (display) title.");
 
                     b.Property<Guid>("WikiPageFK")
                         .HasColumnType("uniqueidentifier")
-                        .HasColumnOrder(10)
-                        .HasComment("FK to the owning . Navigable, so the suffix is FK, not Id.");
+                        .HasColumnOrder(12)
+                        .HasComment("FK to the page this draft belongs to; unique.");
 
                     b.HasKey("Id");
 
                     b.HasIndex("Id")
                         .IsUnique()
-                        .HasDatabaseName("IX_WikiPageVersions_Id");
+                        .HasDatabaseName("IX_WikiPageDrafts_Id");
 
                     b.HasIndex("RecordState")
-                        .HasDatabaseName("IX_WikiPageVersions_RecordState");
+                        .HasDatabaseName("IX_WikiPageDrafts_RecordState");
 
-                    b.HasIndex("WikiPageFK", "VersionNumber")
+                    b.HasIndex("WikiPageFK")
                         .IsUnique()
-                        .HasDatabaseName("IX_WikiPageVersions_WikiPageFK_VersionNumber");
+                        .HasDatabaseName("UX_WikiPageDraft_WikiPageFK");
 
-                    b.ToTable("WikiPageVersions", "wikis_wikis", t =>
+                    b.ToTable("WikiPageDrafts", "wikis_wikis", t =>
                         {
-                            t.HasComment("An immutable snapshot of a 's content at a point in time. This is the heart of the ADR-018 immutability invariant: a version is never edited in place. \"Editing\" appends a new WikiPageVersion and repoints . The body itself is not stored inline; is the sink-agnostic body locator (ADR-018N §2.6) addressing the version's raw body bytes in whichever body-storage sink is configured — a WikiPageVersionBody satellite row (Database sink), an immutable object-store blob (ObjectStore sink), or an external content-repo file (FileSystem sink). is the sink-independent content hash of those bytes and is what an Open-Badges / VC endorsement (ADR-018M) pins to, so a badge can be proven to be \"for this exact version\" regardless of where the bytes physically live.");
+                            t.HasComment("A WikiPageDraft is the single working copy of a page that has not been released.");
                         });
-
-                    b.ToTable(tb => tb.IsTemporal(ttb =>
-                            {
-                                ttb.UseHistoryTable("WikiPageVersionsHistory", "wikis_wikis");
-                                ttb
-                                    .HasPeriodStart("SysStartTime")
-                                    .HasColumnName("SysStartTime");
-                                ttb
-                                    .HasPeriodEnd("SysEndTime")
-                                    .HasColumnName("SysEndTime");
-                            }));
-                });
-
-            modelBuilder.Entity("App.Modules.Wikis.Domain.Domains.Wikis.Entities.Implementations.WikiPageVersionBody", b =>
-                {
-                    b.Property<Guid>("Id")
-                        .HasColumnType("uniqueidentifier")
-                        .HasColumnOrder(0)
-                        .HasComment("Gets or sets the identifier.");
-
-                    b.Property<string>("Body")
-                        .IsRequired()
-                        .IsUnicode(true)
-                        .HasColumnType("nvarchar(max)")
-                        .HasColumnOrder(11)
-                        .HasComment("The raw text body of the version, in the format declared by the version's ContentFormatKey (ADR-018E). Stored as unbounded Unicode text so it is full-text indexable in place.");
-
-                    b.Property<string>("CreatedByPrincipalId")
-                        .IsRequired()
-                        .HasMaxLength(36)
-                        .IsUnicode(false)
-                        .HasColumnType("varchar(36)")
-                        .HasColumnOrder(5)
-                        .HasComment("Gets or sets the principal id who created the record.");
-
-                    b.Property<DateTimeOffset>("CreatedOnUtc")
-                        .HasColumnType("datetimeoffset")
-                        .HasColumnOrder(4)
-                        .HasComment("Gets or sets the UTC DateTime created on.");
-
-                    b.Property<string>("LastModifiedByPrincipalId")
-                        .IsRequired()
-                        .HasMaxLength(36)
-                        .IsUnicode(false)
-                        .HasColumnType("varchar(36)")
-                        .HasColumnOrder(7)
-                        .HasComment("Gets or sets the principal id who last modified the record.");
-
-                    b.Property<DateTimeOffset>("LastModifiedOnUtc")
-                        .HasColumnType("datetimeoffset")
-                        .HasColumnOrder(6)
-                        .HasComment("Gets or sets the UTC DateTime when the record was last modified.");
-
-                    b.Property<int>("RecordMutability")
-                        .HasColumnType("int")
-                        .HasColumnOrder(2)
-                        .HasComment("Who/what can mutate/change the record.");
-
-                    b.Property<int>("RecordState")
-                        .HasColumnType("int")
-                        .HasColumnOrder(3)
-                        .HasComment("The state of the Record in terms of persistence.");
-
-                    b.Property<string>("StateChangedByPrincipalId")
-                        .HasMaxLength(36)
-                        .IsUnicode(false)
-                        .HasColumnType("varchar(36)")
-                        .HasColumnOrder(9)
-                        .HasComment("Gets or sets the principal id who changed the state (nullable).");
-
-                    b.Property<DateTimeOffset?>("StateChangedOnDateTimeUtc")
-                        .HasColumnType("datetimeoffset")
-                        .HasColumnOrder(8)
-                        .HasComment("Gets or sets the date when record state changed (nullable for soft delete).");
-
-                    b.Property<DateTime>("SysEndTime")
-                        .ValueGeneratedOnAddOrUpdate()
-                        .HasColumnType("datetime2")
-                        .HasColumnName("SysEndTime")
-                        .HasComment("Stores the Sys End Time value for the Wiki Page Version Body record.");
-
-                    b.Property<DateTime>("SysStartTime")
-                        .ValueGeneratedOnAddOrUpdate()
-                        .HasColumnType("datetime2")
-                        .HasColumnName("SysStartTime")
-                        .HasComment("Stores the Sys Start Time value for the Wiki Page Version Body record.");
-
-                    b.Property<byte[]>("Timestamp")
-                        .IsConcurrencyToken()
-                        .IsRequired()
-                        .ValueGeneratedOnAddOrUpdate()
-                        .HasColumnType("rowversion")
-                        .HasColumnOrder(1)
-                        .HasComment("Gets or sets the datastore concurrency check timestamp.");
-
-                    b.Property<Guid>("WikiPageVersionFK")
-                        .HasColumnType("uniqueidentifier")
-                        .HasColumnOrder(10)
-                        .HasComment("FK to the owning (1:1). Under the Database sink this also equals the version's body locator (BodyBlobId), so the body can be fetched directly from the version's stored locator without a second lookup key. Navigable, so the suffix is FK, not Id.");
-
-                    b.HasKey("Id");
-
-                    b.HasIndex("Id")
-                        .IsUnique()
-                        .HasDatabaseName("IX_WikiPageVersionBodies_Id");
-
-                    b.HasIndex("RecordState")
-                        .HasDatabaseName("IX_WikiPageVersionBodies_RecordState");
-
-                    b.HasIndex("WikiPageVersionFK")
-                        .IsUnique()
-                        .HasDatabaseName("IX_WikiPageVersionBodies_WikiPageVersionFK");
-
-                    b.ToTable("WikiPageVersionBodies", "wikis_wikis", t =>
-                        {
-                            t.HasComment("The bytes-bearing satellite row for the Database body storage sink (ADR-018N §2.2, Seam 1). It holds the raw text body of exactly one , 1:1, via a foreign key into the version — it never alters the core row, in keeping with the ADR-018 §2.7 additive-tables seam.");
-                        });
-
-                    b.ToTable(tb => tb.IsTemporal(ttb =>
-                            {
-                                ttb.UseHistoryTable("WikiPageVersionBodiesHistory", "wikis_wikis");
-                                ttb
-                                    .HasPeriodStart("SysStartTime")
-                                    .HasColumnName("SysStartTime");
-                                ttb
-                                    .HasPeriodEnd("SysEndTime")
-                                    .HasColumnName("SysEndTime");
-                            }));
                 });
 
             modelBuilder.Entity("App.Modules.Wikis.Domain.Domains.Wikis.Entities.Implementations.WikiTemplate", b =>
@@ -1284,7 +1272,7 @@ namespace App.Modules.Wikis.Infrastructure.Migrations
 
                     b.ToTable("WikiTemplates", "wikis_wikis", t =>
                         {
-                            t.HasComment("A WikiTemplate is a reusable page scaffold (ADR-018C, build-plan Phase D step 15). It defines the shape a new page should start from — an ordered set of blocks (headings + authoring guidance) — and the structural expectations a page is later linted against (advisory by default, never blocking). Templates are themselves authored as pages (\"templates-as-pages\") under the conventional _templates/ namespace, so the same versioning, ACL, and rendering machinery applies to a template as to any page. This row is the structured, queryable projection of that template: the body prose lives in a blob like any page, while the section contract and binding live here so scaffolding and lint can reason about structure without re-parsing prose.");
+                            t.HasComment("A WikiTemplate is a reusable page scaffold (ADR-018C, build-plan Phase D step 15). It defines the shape a new page should start from — an ordered set of blocks (headings + authoring guidance) — and the structural expectations a page is later linted against (advisory by default, never blocking). Templates are themselves authored as pages (\"templates-as-pages\") under the conventional _templates/ namespace, so the same versioning, ACL, and rendering machinery applies to a template as to any page. This row is the structured, queryable projection of that template: the body prose lives in an ordinary page body, while the section contract and binding live here so scaffolding and lint can reason about structure without re-parsing prose.");
                         });
 
                     b.ToTable(tb => tb.IsTemporal(ttb =>
@@ -1403,7 +1391,7 @@ namespace App.Modules.Wikis.Infrastructure.Migrations
                     b.Property<Guid>("WikiId")
                         .HasColumnType("uniqueidentifier")
                         .HasColumnOrder(13)
-                        .HasComment("Id of the owning root the binding lives in. Deliberately a non-navigable aggregate id (no Wiki navigation): the binding already cascades from its (which is itself owned by the wiki), so adding a second direct Wiki -> Binding cascade would create multiple cascade paths that SQL Server rejects. This scalar is kept purely as a denormalised scope/query key, mirroring the WikiPage.CurrentVersionId \"plain id to avoid a cycle\" precedent.");
+                        .HasComment("Id of the owning root the binding lives in. Deliberately a non-navigable aggregate id (no Wiki navigation): the binding already cascades from its (which is itself owned by the wiki), so adding a second direct Wiki -> Binding cascade would create multiple cascade paths that SQL Server rejects. This scalar is kept purely as a denormalised scope/query key, following the \"plain id to avoid a cycle\" precedent.");
 
                     b.Property<Guid>("WikiTemplateFK")
                         .HasColumnType("uniqueidentifier")
@@ -1696,15 +1684,20 @@ namespace App.Modules.Wikis.Infrastructure.Migrations
                         .HasForeignKey("SourceMediaFK")
                         .OnDelete(DeleteBehavior.NoAction);
 
+                    b.HasOne("App.Modules.Wikis.Domain.Domains.Wikis.Entities.Implementations.Wiki", "Wiki")
+                        .WithMany("Media")
+                        .HasForeignKey("WikiFK");
+
                     b.HasOne("App.Modules.Wikis.Domain.Domains.Wikis.Entities.Implementations.WikiPage", "Page")
                         .WithMany("Media")
                         .HasForeignKey("WikiPageFK")
-                        .OnDelete(DeleteBehavior.Cascade)
-                        .IsRequired();
+                        .OnDelete(DeleteBehavior.Cascade);
 
                     b.Navigation("Page");
 
                     b.Navigation("Source");
+
+                    b.Navigation("Wiki");
                 });
 
             modelBuilder.Entity("App.Modules.Wikis.Domain.Domains.Wikis.Entities.Implementations.WikiNodeStyle", b =>
@@ -1720,42 +1713,24 @@ namespace App.Modules.Wikis.Infrastructure.Migrations
 
             modelBuilder.Entity("App.Modules.Wikis.Domain.Domains.Wikis.Entities.Implementations.WikiPage", b =>
                 {
-                    b.HasOne("App.Modules.Wikis.Domain.Domains.Wikis.Entities.Implementations.WikiPage", "Parent")
-                        .WithMany("Children")
-                        .HasForeignKey("ParentWikiPageFK")
-                        .OnDelete(DeleteBehavior.Restrict);
-
                     b.HasOne("App.Modules.Wikis.Domain.Domains.Wikis.Entities.Implementations.Wiki", "Wiki")
                         .WithMany("Pages")
                         .HasForeignKey("WikiFK")
                         .OnDelete(DeleteBehavior.Cascade)
                         .IsRequired();
 
-                    b.Navigation("Parent");
-
                     b.Navigation("Wiki");
                 });
 
-            modelBuilder.Entity("App.Modules.Wikis.Domain.Domains.Wikis.Entities.Implementations.WikiPageVersion", b =>
+            modelBuilder.Entity("App.Modules.Wikis.Domain.Domains.Wikis.Entities.Implementations.WikiPageDraft", b =>
                 {
                     b.HasOne("App.Modules.Wikis.Domain.Domains.Wikis.Entities.Implementations.WikiPage", "Page")
-                        .WithMany("Versions")
-                        .HasForeignKey("WikiPageFK")
+                        .WithOne("Draft")
+                        .HasForeignKey("App.Modules.Wikis.Domain.Domains.Wikis.Entities.Implementations.WikiPageDraft", "WikiPageFK")
                         .OnDelete(DeleteBehavior.Cascade)
                         .IsRequired();
 
                     b.Navigation("Page");
-                });
-
-            modelBuilder.Entity("App.Modules.Wikis.Domain.Domains.Wikis.Entities.Implementations.WikiPageVersionBody", b =>
-                {
-                    b.HasOne("App.Modules.Wikis.Domain.Domains.Wikis.Entities.Implementations.WikiPageVersion", "Version")
-                        .WithOne("Body")
-                        .HasForeignKey("App.Modules.Wikis.Domain.Domains.Wikis.Entities.Implementations.WikiPageVersionBody", "WikiPageVersionFK")
-                        .OnDelete(DeleteBehavior.Cascade)
-                        .IsRequired();
-
-                    b.Navigation("Version");
                 });
 
             modelBuilder.Entity("App.Modules.Wikis.Domain.Domains.Wikis.Entities.Implementations.WikiTemplate", b =>
@@ -1802,6 +1777,8 @@ namespace App.Modules.Wikis.Infrastructure.Migrations
                 {
                     b.Navigation("Acls");
 
+                    b.Navigation("Media");
+
                     b.Navigation("Pages");
                 });
 
@@ -1809,16 +1786,9 @@ namespace App.Modules.Wikis.Infrastructure.Migrations
                 {
                     b.Navigation("Acls");
 
-                    b.Navigation("Children");
+                    b.Navigation("Draft");
 
                     b.Navigation("Media");
-
-                    b.Navigation("Versions");
-                });
-
-            modelBuilder.Entity("App.Modules.Wikis.Domain.Domains.Wikis.Entities.Implementations.WikiPageVersion", b =>
-                {
-                    b.Navigation("Body");
                 });
 
             modelBuilder.Entity("App.Modules.Wikis.Domain.Domains.Wikis.Entities.Implementations.WikiTemplate", b =>

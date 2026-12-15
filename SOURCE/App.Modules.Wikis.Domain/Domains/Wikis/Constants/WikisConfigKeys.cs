@@ -99,39 +99,26 @@ namespace App.Modules.Wikis.Domain.Domains.Wikis.Constants
         /// </summary>
         public const string DrawioEditorBaseUrl = $"{Wikis}:DrawioEditorBaseUrl";
 
-        /// <summary>
-        /// Configuration key selecting the authoritative (write + read) body
-        /// storage sink for new page versions, per ADR-018N (<c>Database</c> /
-        /// <c>ObjectStore</c> / <c>FileSystem</c>).
-        /// <para><c>App:Domains:Wiki:BodyStoragePrimarySink</c></para>
-        /// </summary>
-        public const string BodyStoragePrimarySink = $"{Wikis}:BodyStoragePrimarySink";
+        /// <summary>Config key: mirror system wikis to BASE.Contents.</summary>
+        public const string MirrorEnabled = $"{Wikis}:MirrorEnabled";
 
-        /// <summary>
-        /// Configuration key for the optional, ordered set of additional
-        /// best-effort body storage sinks a version body is also written to on
-        /// save (e.g. mirror the DB-authoritative body to a file content repo so
-        /// nothing is lost on a DB wipe), per ADR-018N §2.3.
-        /// <para><c>App:Domains:Wiki:BodyStorageMirrorSinks</c></para>
-        /// </summary>
-        public const string BodyStorageMirrorSinks = $"{Wikis}:BodyStorageMirrorSinks";
+        /// <summary>Config key: recover system wikis from BASE.Contents after seeding.</summary>
+        public const string RecoveryImportEnabled = $"{Wikis}:RecoveryImportEnabled";
 
-        /// <summary>
-        /// Configuration key for the external content-repository root path used
-        /// by the <c>FileSystem</c> body sink (ADR-018N §2.2). Must be outside
-        /// the module source tree; the sink refuses to write when it is unset or
-        /// missing.
-        /// <para><c>App:Domains:Wiki:BodyStorageFileSystemContentRepositoryRootPath</c></para>
-        /// </summary>
-        public const string BodyStorageFileSystemContentRepositoryRootPath = $"{Wikis}:BodyStorageFileSystemContentRepositoryRootPath";
+        /// <summary>Config key: mirror root folder for the platform's own wikis.</summary>
+        public const string MirrorAppRoot = $"{Wikis}:MirrorAppRoot";
 
-        /// <summary>
-        /// Configuration key toggling whether a mirror-sink write failure fails
-        /// the whole save (<c>true</c>) or is logged best-effort and tolerated
-        /// (<c>false</c>, the default), per ADR-018N §2.3.
-        /// <para><c>App:Domains:Wiki:BodyStorageFailIfMirrorSinkUnavailable</c></para>
-        /// </summary>
-        public const string BodyStorageFailIfMirrorSinkUnavailable = $"{Wikis}:BodyStorageFailIfMirrorSinkUnavailable";
+        /// <summary>Config key: mirror root folder for system-shipped module wikis.</summary>
+        public const string MirrorModuleRoot = $"{Wikis}:MirrorModuleRoot";
+
+        /// <summary>Config key: draft mirror debounce in milliseconds.</summary>
+        public const string DraftMirrorDebounceMilliseconds = $"{Wikis}:DraftMirrorDebounceMilliseconds";
+
+        /// <summary>Config key: largest media file copied into BASE.Contents.</summary>
+        public const string MirrorMaxMediaBytes = $"{Wikis}:MirrorMaxMediaBytes";
+
+        /// <summary>Config key: the system default wiki language.</summary>
+        public const string SystemDefaultCultureCode = $"{Wikis}:SystemDefaultCultureCode";
 
         /// <summary>
         /// Configuration key for the default wiki host namespace presented to

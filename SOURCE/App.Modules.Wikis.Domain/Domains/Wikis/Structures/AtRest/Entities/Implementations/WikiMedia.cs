@@ -1,65 +1,44 @@
 using App.Modules.Sys.Shared.Domains.Persistence.Models.Implementations.Base;
 using App.Modules.Sys.Substrate.Domains.Models;
+using App.Modules.Wikis.Domain.Domains.Wikis.Enums;
 
 namespace App.Modules.Wikis.Domain.Domains.Wikis.Entities.Implementations
 {
     /// <summary>
-    /// A media asset that lives in the vicinity of a <see cref="WikiPage"/>
-    /// (images, diagrams, baked badge images, draw.io SVG, etc.). Like page
-    /// bodies, media is an <b>immutable blob</b> (ADR-018): "replace" means a
-    /// new <see cref="BlobId"/> and a repoint, never an in-place mutation.
-    /// <para>
-    /// This row is the addressable, ACL-able handle for the blob; the bytes
-    /// themselves are held by the object store via <c>Sys.Infrastructure.Media</c>.
-    /// </para>
+    /// A <c>WikiMedia</c> row is an immutable handle to a media blob (an image, a draw.io source, a draw.io render)
+    /// that belongs either to one page or to the whole wiki.
     /// </summary>
+    /// <remarks>
+    /// <para>
+    /// Objective: keep media format-agnostic (bytes plus an IANA media type) and let it be shared. A row has
+    /// exactly one owner: <see cref="WikiPageFK"/> (this page only) or <see cref="WikiFK"/> (every page of the
+    /// wiki). The bytes are held by the object store under <see cref="BlobId"/>; blobs are never overwritten.
+    /// </para>
+    /// <para>
+    /// Constellation: a draw.io diagram is two rows, a source and a render, joined by <see cref="SourceMediaFK"/>.
+    /// For system wikis the bytes and a sidecar are mirrored into the owner's <c>media/</c> folder in
+    /// <c>BASE.Contents</c>. Invariant: exactly one of <see cref="WikiPageFK"/> and <see cref="WikiFK"/> is set
+    /// (a check constraint and the application service enforce it).
+    /// </para>
+    /// </remarks>
     public class WikiMedia : DefaultEntityBase, IHasTitleAndDescription
     {
-        /// <summary>
-        /// FK to the owning <see cref="WikiPage"/> this media is attached to.
-        /// <para>Navigable, so the suffix is <c>FK</c>, not <c>Id</c>.</para>
-        /// </summary>
-        public Guid WikiPageFK { get; set; }
+        /// <summary>FK to the owning page for page-scoped media; null for wiki-wide media.</summary>
+        public Guid? WikiPageFK { get; set; }
 
-        /// <summary>
-        /// Identifier of the immutable object-store blob holding the media
-        /// bytes.
-        /// </summary>
+        /// <summary>FK to the owning wiki for wiki-wide media; null for page-scoped media.</summary>
+        public Guid? WikiFK { get; set; }
+
+        /// <summary>Identifier of the immutable blob in the object store.</summary>
         public Guid BlobId { get; set; }
 
-        /// <summary>
-        /// The IANA media (MIME) type of the blob, e.g. <c>image/png</c> or
-        /// <c>image/svg+xml</c>.
-        /// </summary>
+        /// <summary>The IANA media type of the blob, for example <c>image/png</c>.</summary>
         public string MediaType { get; set; } = string.Empty;
 
-        /// <summary>
-        /// The content hash of the media blob, used for drift detection and to
-        /// support re-verification of baked endorsement badges (ADR-018M).
-        /// </summary>
+        /// <summary>SHA-256 of the blob bytes (lower-case hex), the integrity anchor.</summary>
         public string ContentHash { get; set; } = string.Empty;
 
-        /// <summary>
-        /// Optional self-referential FK to the <em>source</em> media artifact
-        /// this row was rendered from, used for the draw.io two-artifact pair
-        /// (ADR-018, §10 of the body-storage implementation note).
-        /// <para>
-        /// On a <em>render</em> artifact (e.g. a flattened
-        /// <c>image/svg+xml</c>, see
-        /// <see cref="Constants.WikiDomainConstants.DrawioRenderMediaType"/>)
-        /// this points at the editable <em>source</em> artifact (e.g. the
-        /// <c>application/vnd.jgraph.mxfile</c>, see
-        /// <see cref="Constants.WikiDomainConstants.DrawioSourceMediaType"/>) the
-        /// editor reopens for edit. On a source artifact (or any plain media)
-        /// this is <c>null</c>.
-        /// </para>
-        /// <para>
-        /// Navigable, so the suffix is <c>FK</c>, not <c>Id</c>. Keeping both
-        /// artifacts as <see cref="WikiMedia"/> rows preserves a single ACL
-        /// surface, a single immutable-blob lifecycle, and a single storage path
-        /// derivation for the diagram pair.
-        /// </para>
-        /// </summary>
+        /// <summary>For a draw.io render, the id of its editable source row; otherwise null.</summary>
         public Guid? SourceMediaFK { get; set; }
 
         /// <inheritdoc />
@@ -68,16 +47,16 @@ namespace App.Modules.Wikis.Domain.Domains.Wikis.Entities.Implementations
         /// <inheritdoc />
         public string Description { get; set; } = string.Empty;
 
-        /// <summary>
-        /// Navigation: the page this media is attached to.
-        /// </summary>
+        /// <summary>Whether the file copy of this media matches this row (system wikis only).</summary>
+        public WikiMirrorState MirrorState { get; set; } = WikiMirrorState.NotMirrored;
+
+        /// <summary>Navigation: the owning page, for page-scoped media.</summary>
         public WikiPage? Page { get; set; }
 
-        /// <summary>
-        /// Navigation: the source media artifact this render was produced from,
-        /// resolved from <see cref="SourceMediaFK"/>. <c>null</c> on source
-        /// artifacts and on plain (non-paired) media.
-        /// </summary>
+        /// <summary>Navigation: the owning wiki, for wiki-wide media.</summary>
+        public Wiki? Wiki { get; set; }
+
+        /// <summary>Navigation: the source row of a draw.io render.</summary>
         public WikiMedia? Source { get; set; }
     }
 }

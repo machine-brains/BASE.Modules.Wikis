@@ -54,6 +54,8 @@ namespace App.Modules.Wikis.Infrastructure.Domains.Wikis.Configurations
             builder.DefineGuid(x => x.PrincipalId, ref order, isRequired: true);
             builder.DefineInt(x => x.PrincipalType, ref order, isRequired: true);
             builder.DefineString(x => x.PermissionKey, ref order, isRequired: true);
+            // Namespace scope: a path prefix within the wiki (null for a whole-wiki or page grant).
+            builder.DefineString(x => x.PathPrefix, ref order, isRequired: false, maxLength: App.Modules.Wikis.Domain.Domains.Wikis.Services.WikiPathRules.MaxPathLength);
 
             // Phase 4: Relationships — optional, mutually-exclusive scopes.
             // Direct wiki scope uses ClientSetNull (emitted as ON DELETE NO ACTION)

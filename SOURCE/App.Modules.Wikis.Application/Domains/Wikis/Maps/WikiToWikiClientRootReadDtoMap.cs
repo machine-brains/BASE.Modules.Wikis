@@ -4,18 +4,11 @@ using App.Modules.Wikis.Domain.Domains.Wikis.Entities.Implementations;
 
 namespace App.Modules.Wikis.Application.Domains.Wikis.Maps
 {
-    /// <summary>
-    /// Forward map for persisted Wiki root fields in the client-root projection.
-    /// </summary>
-    /// <remarks>
-    /// The map explicitly handles only entity-owned fields. `CanAuthor` remains
-    /// ignored until `WikiApplicationService` fills it from the current
-    /// principal's batch ACL result; mapping it from an entity would invent
-    /// persisted or globally cached permission state.
-    /// </remarks>
+    /// <summary>Maps a <see cref="Wiki"/> to the client directory item; the caller's rights are filled in by the service.</summary>
+    /// <remarks>Objective: explicit mapping. Invariant: the rights and fallback flag are never mapped from the entity.</remarks>
     public class WikiToWikiClientRootReadDtoMap : ObjectMapBase<Wiki, WikiClientRootReadDto>
     {
-        /// <inheritdoc/>
+        /// <inheritdoc />
         protected override void ConfigureMapping()
         {
             this.CreateMap()
@@ -23,8 +16,16 @@ namespace App.Modules.Wikis.Application.Domains.Wikis.Maps
                 .MapKey()
                 .MapTitleAndDescription()
                 .MapEnabled()
-                .MapFrom(dest => dest.OwnerWorkspaceId, src => src.OwnerWorkspaceId)
-                .Ignore(dest => dest.CanAuthor);
+                .MapFrom(dest => dest.SubjectKind, src => src.SubjectKind)
+                .MapFrom(dest => dest.SubjectId, src => src.SubjectId)
+                .MapFrom(dest => dest.CultureCode, src => src.CultureCode)
+                .MapFrom(dest => dest.ReleaseMode, src => src.ReleaseMode)
+                .MapFrom(dest => dest.RequiresReview, src => src.RequiresReview)
+                .MapFrom(dest => dest.IsSystemContent, src => src.IsSystemContent)
+                .Ignore(dest => dest.CanRead)
+                .Ignore(dest => dest.CanAuthor)
+                .Ignore(dest => dest.CanRelease)
+                .Ignore(dest => dest.IsCultureFallback);
         }
     }
 }

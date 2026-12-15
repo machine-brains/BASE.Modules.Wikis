@@ -70,6 +70,21 @@ namespace App.Modules.Wikis.Application.Domains.Wikis.Services
             CancellationToken cancellationToken = default);
 
         /// <summary>
+        /// Whether the caller holds a permission for a path in a wiki, whether or not a page exists there yet. The
+        /// namespaces above the path and the wiki decide, most specific first (page-less: used to create a page,
+        /// to show the "create this page" invitation and to authorise a move).
+        /// </summary>
+        /// <param name="wikiId">The wiki id.</param>
+        /// <param name="path">The page path.</param>
+        /// <param name="permissionKey">The permission key.</param>
+        /// <param name="cancellationToken">Cancellation token.</param>
+        Task<bool> IsPathPermittedAsync(
+            Guid wikiId,
+            string path,
+            string permissionKey,
+            CancellationToken cancellationToken = default);
+
+        /// <summary>
         /// Determines whether the current principal holds the given permission
         /// on the specified Wiki root. Only root-scoped grants participate;
         /// page-scoped grants do not grant the ability to create a top-level

@@ -7,6 +7,9 @@ using App.Modules.Wikis.Application.Domains.Wikis.Structures.InTransit.Dtos;
 using App.Modules.Wikis.Domain.Domains.Wikis.Configuration.Implementations;
 using App.Modules.Wikis.Domain.Domains.Wikis.Entities.Implementations;
 using App.Modules.Wikis.Domain.Domains.Wikis.Permissions;
+using App.Modules.Sys.Application.Domains.Users.Context.Services;
+using App.Modules.Wikis.Domain.Domains.Wikis.Repositories;
+using App.Modules.Wikis.Domain.Domains.Wikis.Services;
 using NSubstitute;
 using Tests.Modules.Wikis.Static.Helpers;
 
@@ -96,6 +99,9 @@ namespace Tests.Modules.Wikis.Static.Application
                 mapper,
                 configuration,
                 accessAuthorizationService,
+                Substitute.For<IWikiSubjectAuthorityRegistry>(),
+                Substitute.For<IWikiAclRepository>(),
+                Substitute.For<IUserContextService>(),
                 logger);
 
             IReadOnlyList<WikiClientRootReadDto> roots = await service.GetClientRootsAsync(CancellationToken.None);

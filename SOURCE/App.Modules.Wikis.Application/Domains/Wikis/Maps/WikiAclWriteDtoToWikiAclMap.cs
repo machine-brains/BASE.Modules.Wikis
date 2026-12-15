@@ -22,6 +22,7 @@ namespace App.Modules.Wikis.Application.Domains.Wikis.Maps
                 .MapGuidId()
                 .MapFrom(dest => dest.WikiFK, src => src.WikiFK)
                 .MapFrom(dest => dest.WikiPageFK, src => src.WikiPageFK)
+                .MapFrom(dest => dest.PathPrefix, src => src.PathPrefix)
                 .MapFrom(dest => dest.PrincipalId, src => src.PrincipalId)
                 .MapFrom(dest => dest.PrincipalType, src => src.PrincipalType)
                 .MapFrom(dest => dest.PermissionKey, src => src.PermissionKey);

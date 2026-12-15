@@ -1,25 +1,27 @@
+using App.Modules.Sys.Substrate.Domains.Models.Enums;
+
 namespace App.Modules.Wikis.Application.Domains.Wikis.Structures.InTransit.Dtos
 {
     /// <summary>
-    /// Read DTO for <see cref="Domain.Domains.Wikis.Entities.Implementations.WikiPage"/>.
-    /// Returned by all GET endpoints and IQueryable projections. The
-    /// current-principal authoring capability is appended by the application
-    /// service; it is not persisted and never grants authority by itself.
-    /// Derives from <see cref="WikiPageWriteDto"/>, which carries the identity,
-    /// addressing, and all writable scalar fields.
+    /// A page as listed in a wiki's tree: address, labels, publishing state and the caller's rights.
     /// </summary>
     /// <remarks>
-    /// The distinct type is retained to honour the read/write DTO split
-    /// convention. Version and media content are addressed through their own
-    /// endpoints rather than projected inline here.
+    /// Objective: one thin row per page for the tree, with no text. Constellation: readers receive only Released
+    /// pages; an author also sees pages that are not yet released and whether a draft is open. Invariant: the
+    /// flags are the current caller's, computed on the server.
     /// </remarks>
     public class WikiPageReadDto : WikiPageWriteDto
     {
-        /// <summary>
-        /// Gets or sets whether the current principal may author this page.
-        /// This is a per-request UI projection; every write rechecks the Wiki
-        /// ACL at the application-service boundary.
-        /// </summary>
+        /// <summary>Whether the caller may author this page.</summary>
         public bool CanAuthor { get; set; }
+
+        /// <summary>The page's publishing state.</summary>
+        public RecordLifecycleState LifecycleState { get; set; }
+
+        /// <summary>When the page was last released, or null.</summary>
+        public DateTime? ReleasedOnUtc { get; set; }
+
+        /// <summary>Whether a working copy is open (only ever true for a caller who may author).</summary>
+        public bool HasDraft { get; set; }
     }
 }

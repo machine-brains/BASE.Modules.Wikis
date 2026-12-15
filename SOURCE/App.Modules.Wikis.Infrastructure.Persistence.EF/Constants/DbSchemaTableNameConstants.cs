@@ -17,20 +17,11 @@ namespace App.Modules.Wikis.Infrastructure.Constants
         public const string WikiPages = "WikiPages";
 
         /// <summary>
-        /// Table of immutable <c>WikiPageVersion</c> snapshots.
-        /// </summary>
-        public const string WikiPageVersions = "WikiPageVersions";
-
-        /// <summary>
-        /// Table of <c>WikiPageVersionBody</c> rows holding version body text for
-        /// the Database body-storage sink (ADR-018N). 1:1 with a version; present
-        /// only when the Database sink is active for that body.
-        /// </summary>
-        public const string WikiPageVersionBodies = "WikiPageVersionBodies";
-
-        /// <summary>
         /// Table of <c>WikiMedia</c> immutable media blob handles.
         /// </summary>
+        public const string WikiPageDrafts = "WikiPageDrafts";
+
+        /// <summary>The wiki media table.</summary>
         public const string WikiMedia = "WikiMedia";
 
         /// <summary>

@@ -23,7 +23,10 @@ namespace App.Modules.Wikis.Application.Domains.Wikis.Structures.InTransit.Dtos
         /// <summary>
         /// Gets or sets the FK to the owning page this media is attached to.
         /// </summary>
-        public Guid WikiPageFK { get; set; }
+        public Guid? WikiPageFK { get; set; }
+
+        /// <summary>The owning wiki for wiki-wide media; null for page-scoped media. Exactly one of the page and wiki owners is set.</summary>
+        public Guid? WikiFK { get; set; }
 
         /// <summary>
         /// Gets or sets the identifier of the immutable object-store blob

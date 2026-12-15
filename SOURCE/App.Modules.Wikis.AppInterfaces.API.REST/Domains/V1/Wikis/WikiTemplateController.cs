@@ -18,7 +18,7 @@ namespace App.Modules.Wikis.Interfaces.API.REST.Domains.V1.Wikis
     /// </remarks>
     [Route(ApiRoutes.Rest.V1.WikiTemplates.Base)]
     public class WikiTemplateController
-        : SimpleCrudStateControllerBase<WikiTemplateDto>
+        : ReadControllerBase<WikiTemplateDto>
     {
         /// <summary>
         /// Initializes a new instance of the <see cref="WikiTemplateController"/> class.

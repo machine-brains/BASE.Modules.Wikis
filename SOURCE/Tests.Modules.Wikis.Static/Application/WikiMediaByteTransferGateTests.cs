@@ -121,7 +121,9 @@ namespace Tests.Modules.Wikis.Static.Application
                 logger,
                 mediaUploadInfrastructureService,
                 objectStorageService,
-                accessAuthorizationService);
+                accessAuthorizationService,
+                WikiMediaTestRepositories.Wiki(),
+                WikiMediaTestRepositories.Pages());
 
             // Act --------------------------------------------------------------
             using MemoryStream content = new MemoryStream(payload);
@@ -201,7 +203,9 @@ namespace Tests.Modules.Wikis.Static.Application
                 logger,
                 mediaUploadInfrastructureService,
                 objectStorageService,
-                accessAuthorizationService);
+                accessAuthorizationService,
+                WikiMediaTestRepositories.Wiki(),
+                WikiMediaTestRepositories.Pages());
 
             // Act --------------------------------------------------------------
             (Stream Content, string MediaType)? result =
@@ -247,7 +251,9 @@ namespace Tests.Modules.Wikis.Static.Application
                 logger,
                 mediaUploadInfrastructureService,
                 objectStorageService,
-                accessAuthorizationService);
+                accessAuthorizationService,
+                WikiMediaTestRepositories.Wiki(),
+                WikiMediaTestRepositories.Pages());
 
             // Act --------------------------------------------------------------
             (Stream Content, string MediaType)? result =

@@ -45,13 +45,19 @@ namespace App.Modules.Wikis.Domain.Domains.Wikis.Permissions
             /// </summary>
             [PermissionDescription(
                 "Wiki author",
-                "Allow creating and editing wiki pages, producing new page versions.",
+                "Allow creating and editing wiki pages and their drafts.",
                 Grouping = ModuleConstants.Name + ";Wikis;Content")]
             public const string Author = Domain + "/Author";
 
             /// <summary>
             /// Manage permission for uploading and curating wiki media handles.
             /// </summary>
+            [PermissionDescription(
+                "Wiki release",
+                "Allow releasing a wiki page's draft so readers see it, and submitting a draft for review.",
+                Grouping = ModuleConstants.Name + ";Wikis;Content")]
+            public const string Release = Domain + "/Release";
+
             [PermissionDescription(
                 "Wiki manage media",
                 "Allow uploading and managing wiki media.",
