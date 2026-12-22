@@ -1,3 +1,4 @@
+using App.Modules.Sys.Substrate.Domains.Records.Models;
 using App.Modules.Sys.Shared.Domains.Persistence.Models;
 using App.Modules.Sys.Substrate.Domains.Models;
 
@@ -11,8 +12,11 @@ namespace App.Modules.Wikis.Application.Domains.Wikis.Structures.InTransit.Dtos
     /// pre-populate structure and editors surface advisory lint feedback.
     /// </para>
     /// </summary>
-    public class WikiTemplateDto : IHasGuidId, IHasKey, IHasTitleAndDescription, IHasEnabled
+    public class WikiTemplateDto : IHasGuidId, IHasKey, IHasTitleAndDescription, IHasEnabled, IAggregateRootDto
     {
+        /// <summary>The classification level; when adding, none means the default of the record type.</summary>
+        public Guid? ClassificationLevelFK { get; set; }
+
         /// <inheritdoc />
         public Guid Id { get; set; }
 

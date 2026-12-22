@@ -21,7 +21,8 @@ namespace App.Modules.Wikis.Application.Domains.Wikis.Maps
                 .MapFrom(dest => dest.LifecycleState, src => src.LifecycleState)
                 .MapFrom(dest => dest.ReleasedOnUtc, src => src.ReleasedOnUtc)
                 .Ignore(dest => dest.CanAuthor)
-                .Ignore(dest => dest.HasDraft);
+                .Ignore(dest => dest.HasDraft)
+                .MapFrom(destination => destination.ClassificationLevelFK, source => source.ClassificationLevelFK);
         }
     }
 }

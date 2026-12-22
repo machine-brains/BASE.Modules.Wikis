@@ -1,3 +1,4 @@
+using App.Modules.Sys.Shared.Domains.Persistence.Models;
 using App.Modules.Sys.Shared.Domains.Persistence.Models.Implementations.Base;
 using App.Modules.Sys.Substrate.Domains.Models;
 using App.Modules.Wikis.Domain.Domains.Wikis.Enums;
@@ -21,7 +22,7 @@ namespace App.Modules.Wikis.Domain.Domains.Wikis.Entities.Implementations
     /// (a check constraint and the application service enforce it).
     /// </para>
     /// </remarks>
-    public class WikiMedia : DefaultEntityBase, IHasTitleAndDescription
+    public class WikiMedia : DefaultEntityBase, IHasTitleAndDescription, IAggregatePart<Wiki>, IAggregatePart<WikiPage>
     {
         /// <summary>FK to the owning page for page-scoped media; null for wiki-wide media.</summary>
         public Guid? WikiPageFK { get; set; }

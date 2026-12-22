@@ -1,3 +1,4 @@
+using App.Modules.Sys.Substrate.Domains.Records.Models;
 using App.Modules.Sys.Substrate.Domains.Models.Enums;
 
 namespace App.Modules.Wikis.Application.Domains.Wikis.Structures.InTransit.Dtos
@@ -10,7 +11,7 @@ namespace App.Modules.Wikis.Application.Domains.Wikis.Structures.InTransit.Dtos
     /// pages; an author also sees pages that are not yet released and whether a draft is open. Invariant: the
     /// flags are the current caller's, computed on the server.
     /// </remarks>
-    public class WikiPageReadDto : WikiPageWriteDto
+    public class WikiPageReadDto : WikiPageWriteDto, IAggregateRootDto
     {
         /// <summary>Whether the caller may author this page.</summary>
         public bool CanAuthor { get; set; }

@@ -1,3 +1,4 @@
+using App.Modules.Sys.Substrate.Domains.Records.Models;
 using App.Modules.Sys.Shared.Domains.Infrastructure.Models;
 using App.Modules.Sys.Shared.Domains.Persistence.Models;
 
@@ -17,7 +18,7 @@ namespace App.Modules.Wikis.Application.Domains.Wikis.Structures.InTransit.Dtos
     /// override).
     /// </para>
     /// </remarks>
-    public class WikiAclWriteDto : IHasGuidId
+    public class WikiAclWriteDto : IHasGuidId, IAggregatePartDto<WikiWriteDto>, IAggregatePartDto<WikiPageWriteDto>
     {
         /// <inheritdoc/>
         public Guid Id { get; set; }

@@ -1,3 +1,4 @@
+using App.Modules.Sys.Substrate.Domains.Records.Models;
 using App.Modules.Sys.Shared.Domains.Persistence.Models;
 using App.Modules.Sys.Substrate.Domains.Models;
 
@@ -15,7 +16,7 @@ namespace App.Modules.Wikis.Application.Domains.Wikis.Structures.InTransit.Dtos
     /// is the addressable, ACL-able handle for the blob.
     /// </para>
     /// </remarks>
-    public class WikiMediaWriteDto : IHasGuidId, IHasTitleAndDescription
+    public class WikiMediaWriteDto : IHasGuidId, IHasTitleAndDescription, IAggregatePartDto<WikiWriteDto>, IAggregatePartDto<WikiPageWriteDto>
     {
         /// <inheritdoc/>
         public Guid Id { get; set; }

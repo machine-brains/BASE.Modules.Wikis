@@ -20,7 +20,8 @@ namespace App.Modules.Wikis.Application.Domains.Wikis.Maps
                 .MapKey()
                 .MapTitleAndDescription()
                 .MapEnabled()
-                .MapFrom(dest => dest.ContentFormatKey, src => src.ContentFormatKey);
+                .MapFrom(dest => dest.ContentFormatKey, src => src.ContentFormatKey)
+                .MapFrom(destination => destination.ClassificationLevelFK, source => source.ClassificationLevelFK);
         }
     }
 }

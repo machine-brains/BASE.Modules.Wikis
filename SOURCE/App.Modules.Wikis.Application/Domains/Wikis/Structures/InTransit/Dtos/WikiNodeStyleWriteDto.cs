@@ -1,3 +1,4 @@
+using App.Modules.Sys.Substrate.Domains.Records.Models;
 using App.Modules.Sys.Shared.Domains.Persistence.Models;
 
 namespace App.Modules.Wikis.Application.Domains.Wikis.Structures.InTransit.Dtos
@@ -6,7 +7,7 @@ namespace App.Modules.Wikis.Application.Domains.Wikis.Structures.InTransit.Dtos
     /// Write DTO for <see cref="Domain.Domains.Wikis.Entities.Implementations.WikiNodeStyle"/>.
     /// Used for POST and PUT operations.
     /// </summary>
-    public class WikiNodeStyleWriteDto : IHasGuidId
+    public class WikiNodeStyleWriteDto : IHasGuidId, IAggregatePartDto<WikiPageWriteDto>
     {
         /// <inheritdoc />
         public Guid Id { get; set; }

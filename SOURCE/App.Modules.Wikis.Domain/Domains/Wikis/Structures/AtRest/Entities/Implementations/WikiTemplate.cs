@@ -1,5 +1,9 @@
+using App.Modules.Sys.Shared.Domains.AccessControl.Constants;
+using App.Modules.Sys.Shared.Domains.Persistence.Models;
 using App.Modules.Sys.Shared.Domains.Persistence.Models.Implementations.Base;
 using App.Modules.Sys.Substrate.Domains.Models;
+using App.Modules.Sys.Shared.Domains.Access.Declarations;
+using App.Modules.Sys.Shared.Domains.Access.Models.Enums;
 
 namespace App.Modules.Wikis.Domain.Domains.Wikis.Entities.Implementations
 {
@@ -19,7 +23,9 @@ namespace App.Modules.Wikis.Domain.Domains.Wikis.Entities.Implementations
     /// reason about structure without re-parsing prose.
     /// </para>
     /// </summary>
-    public class WikiTemplate : DefaultEntityBase, IHasKey, IHasTitleAndDescription, IHasEnabled
+    [ClassifiedByDefault(ClassificationLevelKeys.Confidential, "A business record; its creator and the cleared read it.")]
+    [RecordActions(RecordKind.Document)]
+    public class WikiTemplate : DefaultAggregateRootBase, IHasKey, IHasTitleAndDescription, IHasEnabled
     {
         /// <summary>
         /// FK to the owning <see cref="Wiki"/> root the template belongs to.

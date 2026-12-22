@@ -1,7 +1,11 @@
+using App.Modules.Sys.Shared.Domains.AccessControl.Constants;
+using App.Modules.Sys.Shared.Domains.Persistence.Models;
 using App.Modules.Sys.Shared.Domains.Persistence.Models.Implementations.Base;
 using App.Modules.Sys.Substrate.Domains.Models;
 using App.Modules.Sys.Substrate.Domains.Models.Enums;
 using App.Modules.Wikis.Domain.Domains.Wikis.Enums;
+using App.Modules.Sys.Shared.Domains.Access.Declarations;
+using App.Modules.Sys.Shared.Domains.Access.Models.Enums;
 
 namespace App.Modules.Wikis.Domain.Domains.Wikis.Entities.Implementations
 {
@@ -34,7 +38,9 @@ namespace App.Modules.Wikis.Domain.Domains.Wikis.Entities.Implementations
     /// the text a module bundle last shipped for this page, so a re-seed updates only pages nobody has edited.
     /// </para>
     /// </remarks>
-    public class WikiPage : DefaultEntityBase, IHasTitleAndDescription, IHasEnabled
+    [ClassifiedByDefault(ClassificationLevelKeys.Confidential, "A business record; its creator and the cleared read it.")]
+    [RecordActions(RecordKind.Document)]
+    public class WikiPage : DefaultAggregateRootBase, IHasTitleAndDescription, IHasEnabled
     {
         /// <summary>FK to the owning <see cref="Wiki"/>.</summary>
         public Guid WikiFK { get; set; }

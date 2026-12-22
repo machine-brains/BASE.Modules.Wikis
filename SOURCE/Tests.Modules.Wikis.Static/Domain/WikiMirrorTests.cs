@@ -147,8 +147,8 @@ namespace Tests.Modules.Wikis.Static.Domain
             };
             db.Wikis.Add(wiki);
             db.WikiPages.Add(page);
-            db.WikiAcls.Add(new WikiAcl { Id = Guid.NewGuid(), WikiFK = wiki.Id, PrincipalId = Guid.Empty, PrincipalType = 4, PermissionKey = "wikis/Wikis/Read" });
-            db.WikiAcls.Add(new WikiAcl { Id = Guid.NewGuid(), WikiFK = wiki.Id, PathPrefix = "integrations", PrincipalId = Guid.NewGuid(), PrincipalType = 2, PermissionKey = "wikis/Wikis/Author" });
+            db.WikiAcls.Add(new WikiAcl { Id = Guid.NewGuid(), WikiFK = wiki.Id, PrincipalId = Guid.Empty, PrincipalType = 4, PermissionKey = "permission!wikis/Wikis/Read" });
+            db.WikiAcls.Add(new WikiAcl { Id = Guid.NewGuid(), WikiFK = wiki.Id, PathPrefix = "integrations", PrincipalId = Guid.NewGuid(), PrincipalType = 2, PermissionKey = "permission!wikis/Wikis/Author" });
             await db.SaveChangesAsync(Ct);
             return (wiki, page);
         }
@@ -209,9 +209,9 @@ namespace Tests.Modules.Wikis.Static.Domain
                 Title = "Continuum", Description = "d", Enabled = true, ReleaseMode = "Draft", RequiresReview = true,
                 Grants = new List<WikiMirrorGrant>
                 {
-                    new WikiMirrorGrant { Id = Guid.NewGuid(), PermissionKey = "wikis/Wikis/Read", PrincipalType = 4, PrincipalId = Guid.Empty },
-                    new WikiMirrorGrant { Id = Guid.NewGuid(), PermissionKey = "wikis/Wikis/Author", PrincipalType = 2, PrincipalId = Guid.NewGuid(), PathPrefix = "finance" },
-                    new WikiMirrorGrant { Id = Guid.NewGuid(), PermissionKey = "wikis/Wikis/Release", PrincipalType = 1, PrincipalId = Guid.NewGuid(), PageId = Guid.NewGuid() },
+                    new WikiMirrorGrant { Id = Guid.NewGuid(), PermissionKey = "permission!wikis/Wikis/Read", PrincipalType = 4, PrincipalId = Guid.Empty },
+                    new WikiMirrorGrant { Id = Guid.NewGuid(), PermissionKey = "permission!wikis/Wikis/Author", PrincipalType = 2, PrincipalId = Guid.NewGuid(), PathPrefix = "finance" },
+                    new WikiMirrorGrant { Id = Guid.NewGuid(), PermissionKey = "permission!wikis/Wikis/Release", PrincipalType = 1, PrincipalId = Guid.NewGuid(), PageId = Guid.NewGuid() },
                 },
             };
 

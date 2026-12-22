@@ -1,3 +1,4 @@
+using App.Modules.Sys.Infrastructure.Domains.Persistence.Relational.EF.Services;
 using App.Modules.Wikis.Domain.Domains.Wikis.Entities.Implementations;
 using App.Modules.Sys.Infrastructure.Domains.Persistence.Relational.EF.DbContexts.Implementations.Base;
 using Microsoft.EntityFrameworkCore;
@@ -15,8 +16,9 @@ namespace App.Modules.Wikis.Infrastructure.Persistence.EF
         /// Initializes a new instance of the <see cref="ModuleDbContext"/> class.
         /// </summary>
         /// <param name="options">The database context options.</param>
-        public ModuleDbContext(DbContextOptions<ModuleDbContext> options)
-            : base(options)
+        /// <param name="dbContextPreCommitService">The save step (audit fields, creator, classification level). Absent at design time.</param>
+        public ModuleDbContext(DbContextOptions<ModuleDbContext> options, IDbContextPreCommitService? dbContextPreCommitService = null)
+            : base(options, dbContextPreCommitService: dbContextPreCommitService)
         {
         }
 

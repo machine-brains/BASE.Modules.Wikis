@@ -1,3 +1,5 @@
+using App.Modules.Sys.Shared.Domains.AccessControl.Constants;
+using App.Modules.Sys.Shared.Domains.Persistence.Models;
 using App.Modules.Sys.Shared.Domains.Persistence.Models.Implementations.Base;
 using App.Modules.Sys.Substrate.Domains.Models;
 using App.Modules.Wikis.Domain.Domains.Wikis.Enums;
@@ -29,7 +31,8 @@ namespace App.Modules.Wikis.Domain.Domains.Wikis.Entities.Implementations
     /// eligible for the two-place save to <c>BASE.Contents</c>.
     /// </para>
     /// </remarks>
-    public class Wiki : DefaultEntityBase, IHasKey, IHasTitleAndDescription, IHasEnabled
+    [ClassifiedByDefault(ClassificationLevelKeys.Confidential, "A business record; its creator and the cleared read it.")]
+    public class Wiki : DefaultAggregateRootBase, IHasKey, IHasTitleAndDescription, IHasEnabled
     {
         /// <summary>The kind of subject that owns this wiki.</summary>
         public WikiSubjectKind SubjectKind { get; set; } = WikiSubjectKind.App;

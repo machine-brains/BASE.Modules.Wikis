@@ -26,7 +26,7 @@ namespace App.Modules.Wikis.Domain.Domains.Wikis.Entities.Implementations
     /// it with the live hash to warn when the live page changed in the meantime.
     /// </para>
     /// </remarks>
-    public class WikiPageDraft : DefaultEntityBase, IHasTitleAndDescription, ITemporalHistoryOptOut
+    public class WikiPageDraft : DefaultAggregatePartBase<WikiPage>, IHasTitleAndDescription, ITemporalHistoryOptOut
     {
         /// <summary>FK to the page this draft belongs to; unique.</summary>
         public Guid WikiPageFK { get; set; }

@@ -1,3 +1,4 @@
+using App.Modules.Sys.Substrate.Domains.Records.Models;
 namespace App.Modules.Wikis.Application.Domains.Wikis.Structures.InTransit.Dtos
 {
     /// <summary>
@@ -10,7 +11,7 @@ namespace App.Modules.Wikis.Application.Domains.Wikis.Structures.InTransit.Dtos
     /// The distinct type is retained to honour the read/write DTO split
     /// convention.
     /// </remarks>
-    public class WikiMediaReadDto : WikiMediaWriteDto
+    public class WikiMediaReadDto : WikiMediaWriteDto, IAggregatePartDto<WikiReadDto>, IAggregatePartDto<WikiPageReadDto>
     {
     }
 }

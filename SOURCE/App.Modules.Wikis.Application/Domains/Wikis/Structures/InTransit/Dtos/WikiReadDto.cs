@@ -1,3 +1,4 @@
+using App.Modules.Sys.Substrate.Domains.Records.Models;
 using App.Modules.Wikis.Domain.Domains.Wikis.Enums;
 
 namespace App.Modules.Wikis.Application.Domains.Wikis.Structures.InTransit.Dtos
@@ -10,7 +11,7 @@ namespace App.Modules.Wikis.Application.Domains.Wikis.Structures.InTransit.Dtos
     /// mode. Constellation: <c>WikiClientRootReadDto</c> adds the caller's authoring flag. Invariant: read-only;
     /// the owner and language are never writable through a DTO.
     /// </remarks>
-    public class WikiReadDto : WikiWriteDto
+    public class WikiReadDto : WikiWriteDto, IAggregateRootDto
     {
         /// <summary>The kind of subject that owns the wiki.</summary>
         public WikiSubjectKind SubjectKind { get; set; }

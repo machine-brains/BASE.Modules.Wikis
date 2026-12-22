@@ -1,3 +1,4 @@
+using App.Modules.Sys.Substrate.Domains.RegisteredNames.Constants;
 using App.Modules.Wikis;
 using App.Modules.Sys.Shared.Permissions.Attributes;
 using App.Modules.Sys.Shared.Permissions.Models;
@@ -28,7 +29,7 @@ namespace App.Modules.Wikis.Domain.Domains.Wikis.Permissions
         public static class Permissions
         {
             private const string Module = ModuleConstants.Key;
-            private const string Domain = Module + "/Wikis";
+            private const string Domain = RegisteredNameConstants.PermissionPrefix + Module + "/Wikis";
 
             /// <summary>
             /// Read/view permission for wiki pages and their rendered content.

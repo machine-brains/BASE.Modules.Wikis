@@ -17,7 +17,7 @@ namespace App.Modules.Wikis.Domain.Domains.Wikis.Entities.Implementations
     /// rules.
     /// </para>
     /// </summary>
-    public class WikiTemplateSection : DefaultEntityBase, IHasKey, IHasTitleAndDescription, IHasPrecedenceOrder
+    public class WikiTemplateSection : DefaultAggregatePartBase<WikiTemplate>, IHasKey, IHasTitleAndDescription, IHasPrecedenceOrder
     {
         /// <summary>
         /// FK to the owning <see cref="WikiTemplate"/>.

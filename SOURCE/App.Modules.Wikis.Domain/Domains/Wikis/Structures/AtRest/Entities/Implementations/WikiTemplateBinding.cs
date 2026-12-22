@@ -15,7 +15,7 @@ namespace App.Modules.Wikis.Domain.Domains.Wikis.Entities.Implementations
     /// <see cref="IHasPrecedenceOrder"/>.
     /// </para>
     /// </summary>
-    public class WikiTemplateBinding : DefaultEntityBase, IHasEnabled, IHasPrecedenceOrder
+    public class WikiTemplateBinding : DefaultAggregatePartBase<WikiTemplate>, IHasEnabled, IHasPrecedenceOrder
     {
         /// <summary>
         /// FK to the <see cref="WikiTemplate"/> being bound.

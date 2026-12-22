@@ -20,7 +20,7 @@ namespace App.Modules.Wikis.Domain.Domains.Wikis.Entities.Implementations
     /// style fragments are persisted here.
     /// </para>
     /// </remarks>
-    public class WikiNodeStyle : DefaultEntityBase
+    public class WikiNodeStyle : DefaultAggregatePartBase<WikiPage>
     {
         /// <summary>
         /// FK to the owning <see cref="WikiPage"/> whose rendered output this

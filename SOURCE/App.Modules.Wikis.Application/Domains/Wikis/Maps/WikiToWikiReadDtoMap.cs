@@ -21,7 +21,8 @@ namespace App.Modules.Wikis.Application.Domains.Wikis.Maps
                 .MapFrom(dest => dest.CultureCode, src => src.CultureCode)
                 .MapFrom(dest => dest.ReleaseMode, src => src.ReleaseMode)
                 .MapFrom(dest => dest.RequiresReview, src => src.RequiresReview)
-                .MapFrom(dest => dest.IsSystemContent, src => src.IsSystemContent);
+                .MapFrom(dest => dest.IsSystemContent, src => src.IsSystemContent)
+                .MapFrom(destination => destination.ClassificationLevelFK, source => source.ClassificationLevelFK);
         }
     }
 }

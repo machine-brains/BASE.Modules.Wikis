@@ -25,7 +25,8 @@ namespace App.Modules.Wikis.Application.Domains.Wikis.Maps
                 .Ignore(dest => dest.CultureCode)
                 .Ignore(dest => dest.ReleaseMode)
                 .Ignore(dest => dest.RequiresReview)
-                .Ignore(dest => dest.IsSystemContent);
+                .Ignore(dest => dest.IsSystemContent)
+                .MapFrom(destination => destination.ClassificationLevelFK, source => source.ClassificationLevelFK);
         }
     }
 }

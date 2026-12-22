@@ -28,7 +28,8 @@ namespace App.Modules.Wikis.Application.Domains.Wikis.Maps
                 .Ignore(dest => dest.ReleasedOnUtc)
                 .Ignore(dest => dest.SeedHash)
                 .Ignore(dest => dest.MirrorState)
-                .Ignore(dest => dest.MirrorVerifiedOnUtc);
+                .Ignore(dest => dest.MirrorVerifiedOnUtc)
+                .MapFrom(destination => destination.ClassificationLevelFK, source => source.ClassificationLevelFK);
         }
     }
 }

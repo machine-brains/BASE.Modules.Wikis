@@ -23,6 +23,230 @@ namespace App.Modules.Wikis.Infrastructure.Migrations
 
             SqlServerModelBuilderExtensions.UseIdentityColumns(modelBuilder);
 
+            modelBuilder.Entity("App.Modules.Sys.Domain.Domains.Access.Models.AccessGrantLimitValue", b =>
+                {
+                    b.Property<Guid>("GrantFK")
+                        .HasColumnType("uniqueidentifier")
+                        .HasColumnOrder(0)
+                        .HasComment("The role grant.");
+
+                    b.Property<Guid>("ValueId")
+                        .HasColumnType("uniqueidentifier")
+                        .HasColumnOrder(1)
+                        .HasComment("The reference value the grant reaches.");
+
+                    b.HasKey("GrantFK", "ValueId");
+
+                    b.ToTable("AccessGrantLimitValues", "sys_core", t =>
+                        {
+                            t.ExcludeFromMigrations();
+
+                            t.HasComment("One attribute value a role grant is limited to (plan step 19.1).");
+                        });
+                });
+
+            modelBuilder.Entity("App.Modules.Sys.Domain.Domains.Access.Models.AccessNodeKey", b =>
+                {
+                    b.Property<Guid>("IdentityPrincipalFK")
+                        .HasColumnType("uniqueidentifier")
+                        .HasColumnOrder(0)
+                        .HasComment("The person or work identity that holds the role.");
+
+                    b.Property<Guid>("HomePrincipalFK")
+                        .HasColumnType("uniqueidentifier")
+                        .HasColumnOrder(1)
+                        .HasComment("The home the role reaches.");
+
+                    b.Property<Guid>("GrantFK")
+                        .HasColumnType("uniqueidentifier")
+                        .HasColumnOrder(2)
+                        .HasComment("The grant this row was worked out from.");
+
+                    b.Property<DateTimeOffset>("EffectiveFromUtc")
+                        .HasColumnType("datetimeoffset")
+                        .HasColumnOrder(4)
+                        .HasComment("When the right starts (UTC).");
+
+                    b.Property<DateTimeOffset>("ExpiresAtUtc")
+                        .HasColumnType("datetimeoffset")
+                        .HasColumnOrder(5)
+                        .HasComment("When the right ends (UTC): it stops on that instant without any job running.");
+
+                    b.Property<Guid>("RoleDefinitionFK")
+                        .HasColumnType("uniqueidentifier")
+                        .HasColumnOrder(3)
+                        .HasComment("The role.");
+
+                    b.HasKey("IdentityPrincipalFK", "HomePrincipalFK", "GrantFK");
+
+                    b.HasIndex("GrantFK")
+                        .HasDatabaseName("IX_AccessNodeKey_GrantFK");
+
+                    b.HasIndex("HomePrincipalFK", "IdentityPrincipalFK")
+                        .HasDatabaseName("IX_AccessNodeKey_HomePrincipalFK_IdentityPrincipalFK");
+
+                    SqlServerIndexBuilderExtensions.IncludeProperties(b.HasIndex("HomePrincipalFK", "IdentityPrincipalFK"), new[] { "RoleDefinitionFK", "EffectiveFromUtc", "ExpiresAtUtc" });
+
+                    b.ToTable("AccessNodeKeys", "sys_core", t =>
+                        {
+                            t.ExcludeFromMigrations();
+
+                            t.HasComment("One person's right to one home through one role, worked out from a live role grant.");
+                        });
+                });
+
+            modelBuilder.Entity("App.Modules.Sys.Domain.Domains.Access.Models.AccessRoleAction", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("uniqueidentifier")
+                        .HasColumnOrder(0)
+                        .HasComment("A surrogate id so one role can hold several rows (one per type and level rule).");
+
+                    b.Property<int?>("MaxLevelRank")
+                        .HasColumnType("int")
+                        .HasColumnOrder(5)
+                        .HasComment("The highest classification rank opened on the ladder, or null for none.");
+
+                    b.Property<bool>("OwnOnly")
+                        .HasColumnType("bit")
+                        .HasColumnOrder(4)
+                        .HasComment("True when the action is allowed only on records the holder created.");
+
+                    b.Property<string>("RecordTypeKey")
+                        .HasMaxLength(256)
+                        .IsUnicode(true)
+                        .HasColumnType("nvarchar(256)")
+                        .HasColumnOrder(2)
+                        .HasComment("The registered record type, or null for every type.");
+
+                    b.Property<Guid>("RoleDefinitionFK")
+                        .HasColumnType("uniqueidentifier")
+                        .HasColumnOrder(1)
+                        .HasComment("The role.");
+
+                    b.Property<Guid?>("SpecificLevelFK")
+                        .HasColumnType("uniqueidentifier")
+                        .HasColumnOrder(6)
+                        .HasComment("One classification level outside the ladder that the role opens, or null.");
+
+                    b.Property<Guid>("StandardActionFK")
+                        .HasColumnType("uniqueidentifier")
+                        .HasColumnOrder(3)
+                        .HasComment("The standard action allowed ().");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("RoleDefinitionFK", "StandardActionFK")
+                        .HasDatabaseName("IX_AccessRoleAction_RoleDefinitionFK_StandardActionFK");
+
+                    SqlServerIndexBuilderExtensions.IncludeProperties(b.HasIndex("RoleDefinitionFK", "StandardActionFK"), new[] { "RecordTypeKey", "OwnOnly", "MaxLevelRank", "SpecificLevelFK" });
+
+                    b.ToTable("AccessRoleActions", "sys_core", t =>
+                        {
+                            t.ExcludeFromMigrations();
+
+                            t.HasComment("What a role allows on one record type (or on every type), and up to which classification level.");
+                        });
+                });
+
+            modelBuilder.Entity("App.Modules.Sys.Shared.Domains.Access.Models.RecordShareRow", b =>
+                {
+                    b.Property<Guid>("GrantFK")
+                        .HasColumnType("uniqueidentifier")
+                        .HasColumnOrder(0)
+                        .HasComment("The grant this row was worked out from.");
+
+                    b.Property<Guid>("RecordId")
+                        .HasColumnType("uniqueidentifier")
+                        .HasColumnOrder(1)
+                        .HasComment("The shared record.");
+
+                    b.Property<Guid>("AudiencePrincipalFK")
+                        .HasColumnType("uniqueidentifier")
+                        .HasColumnOrder(2)
+                        .HasComment("Who it is shared to: a person, a work identity or a group node.");
+
+                    b.Property<Guid?>("ClassificationLevelFK")
+                        .HasColumnType("uniqueidentifier")
+                        .HasColumnOrder(6)
+                        .HasComment("The record's classification level now.");
+
+                    b.Property<DateTimeOffset>("CreatedOnUtc")
+                        .HasColumnType("datetimeoffset")
+                        .HasColumnOrder(12)
+                        .HasComment("When the record was created.");
+
+                    b.Property<DateTimeOffset>("EffectiveFromUtc")
+                        .HasColumnType("datetimeoffset")
+                        .HasColumnOrder(9)
+                        .HasComment("When the share starts.");
+
+                    b.Property<DateTimeOffset?>("ExpiresAtUtc")
+                        .HasColumnType("datetimeoffset")
+                        .HasColumnOrder(10)
+                        .HasComment("When the share ends, if it does.");
+
+                    b.Property<bool>("IsOpen")
+                        .HasColumnType("bit")
+                        .HasColumnOrder(8)
+                        .HasComment("True while the record is active and within the level the share opens; false keeps the row but hides it from lists.");
+
+                    b.Property<DateTimeOffset>("LastModifiedOnUtc")
+                        .HasColumnType("datetimeoffset")
+                        .HasColumnOrder(13)
+                        .HasComment("When the record last changed.");
+
+                    b.Property<Guid?>("OpensToLevelFK")
+                        .HasColumnType("uniqueidentifier")
+                        .HasColumnOrder(7)
+                        .HasComment("The highest classification level the share opens.");
+
+                    b.Property<Guid>("ReachFK")
+                        .HasColumnType("uniqueidentifier")
+                        .HasColumnOrder(3)
+                        .HasComment("How widely the audience reaches (the reference row of the access reach: individual, members, within, members and guests).");
+
+                    b.Property<string>("RecordTypeKey")
+                        .IsRequired()
+                        .HasMaxLength(256)
+                        .IsUnicode(true)
+                        .HasColumnType("nvarchar(256)")
+                        .HasColumnOrder(4)
+                        .HasComment("The registered record type of the shared record, as it appears in a stored permission key.");
+
+                    b.Property<Guid>("RoleDefinitionFK")
+                        .HasColumnType("uniqueidentifier")
+                        .HasColumnOrder(5)
+                        .HasComment("The record role whose actions the share allows; a group share carries the viewing role until each member accepts more.");
+
+                    b.Property<string>("Title")
+                        .HasMaxLength(256)
+                        .IsUnicode(true)
+                        .HasColumnType("nvarchar(256)")
+                        .HasColumnOrder(11)
+                        .HasComment("The record's title, shortened, so a list sorts shares without joining the record.");
+
+                    b.HasKey("GrantFK", "RecordId");
+
+                    b.HasIndex("RecordId", "GrantFK")
+                        .HasDatabaseName("IX_RecordShare_Record_Grant");
+
+                    b.HasIndex("AudiencePrincipalFK", "RecordTypeKey", "ReachFK", "CreatedOnUtc", "RecordId")
+                        .IsDescending(false, false, false, true, false)
+                        .HasDatabaseName("IX_RecordShare_Audience_Type_Reach_CreatedOnUtc")
+                        .HasFilter("[IsOpen] = 1");
+
+                    b.HasIndex("AudiencePrincipalFK", "RecordTypeKey", "ReachFK", "Title", "RecordId")
+                        .HasDatabaseName("IX_RecordShare_Audience_Type_Reach_Title")
+                        .HasFilter("[IsOpen] = 1");
+
+                    b.ToTable("RecordShares", "wikis", t =>
+                        {
+                            t.HasComment("One record shared to one audience, written next to the record so a list can find \"shared with me\" by seeking an index.");
+                        });
+                });
+
             modelBuilder.Entity("App.Modules.Sys.Shared.Domains.Infrastructure.Models.Implementations.MediaContent", b =>
                 {
                     b.Property<Guid>("Id")
@@ -34,6 +258,10 @@ namespace App.Modules.Wikis.Infrastructure.Migrations
                         .IsRequired()
                         .HasColumnType("nvarchar(max)")
                         .HasComment("The blob path for the default (culture-neutral) content, including the container prefix (e.g. \"media-signed/agreements/agreements/{guid}.md\").");
+
+                    b.Property<Guid?>("ClassificationLevelFK")
+                        .HasColumnType("uniqueidentifier")
+                        .HasComment("FK to the applied ClassificationLevel, or null when the entity is unclassified.");
 
                     b.Property<string>("ContentHash")
                         .IsRequired()
@@ -63,6 +291,10 @@ namespace App.Modules.Wikis.Infrastructure.Migrations
                         .HasColumnType("nvarchar(max)")
                         .HasComment("The textual Description. Note that it records put Descriptions in DBs makes it harder to be international later. Consider using the field for a token that a post processor could recognise and replace with a localised text resource.");
 
+                    b.Property<Guid>("HomeContextFK")
+                        .HasColumnType("uniqueidentifier")
+                        .HasComment("Where the record lives. Starts at Platform and is set to the real home when the record is first saved, from its [HomedAt] declaration and the caller's hat; moved only inside HomeMoveScope.");
+
                     b.Property<string>("Key")
                         .IsRequired()
                         .HasColumnType("nvarchar(max)")
@@ -89,6 +321,10 @@ namespace App.Modules.Wikis.Infrastructure.Migrations
                     b.Property<int>("RecordState")
                         .HasColumnType("int")
                         .HasComment("The state of the Record in terms of persistence.");
+
+                    b.Property<Guid>("ReferenceContextFK")
+                        .HasColumnType("uniqueidentifier")
+                        .HasComment("The node whose lists and settings the record uses. Starts at Platform; when first saved it takes the home.");
 
                     b.Property<string>("StateChangedByPrincipalId")
                         .HasColumnType("nvarchar(max)")
@@ -150,6 +386,11 @@ namespace App.Modules.Wikis.Infrastructure.Migrations
                         .HasColumnOrder(0)
                         .HasComment("Gets or sets the identifier.");
 
+                    b.Property<Guid?>("ClassificationLevelFK")
+                        .HasColumnType("uniqueidentifier")
+                        .HasColumnOrder(10)
+                        .HasComment("The classification level of the record; null only on rows no rule covers.");
+
                     b.Property<string>("CreatedByPrincipalId")
                         .IsRequired()
                         .HasMaxLength(36)
@@ -168,26 +409,33 @@ namespace App.Modules.Wikis.Infrastructure.Migrations
                         .HasMaxLength(10)
                         .IsUnicode(true)
                         .HasColumnType("nvarchar(10)")
-                        .HasColumnOrder(16)
+                        .HasColumnOrder(17)
                         .HasComment("The language of this wiki as a BCP-47 tag, or und for a language-neutral wiki.");
 
                     b.Property<string>("Description")
                         .HasMaxLength(4000)
                         .IsUnicode(true)
                         .HasColumnType("nvarchar(4000)")
-                        .HasColumnOrder(12)
+                        .HasColumnOrder(13)
                         .HasComment("The textual Description.");
 
                     b.Property<bool>("Enabled")
                         .ValueGeneratedOnAdd()
                         .HasColumnType("bit")
                         .HasDefaultValue(true)
-                        .HasColumnOrder(13)
+                        .HasColumnOrder(14)
                         .HasComment("Get/Set whether the entity is enabled or not.");
+
+                    b.Property<Guid>("HomeContextFK")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("uniqueidentifier")
+                        .HasDefaultValue(new Guid("ba5ec0de-0000-0000-0000-000000000001"))
+                        .HasColumnOrder(900)
+                        .HasComment("The principal id of the node the record lives in; roles held on it (or above it, and below) reach the record. Platform when nothing better is known.");
 
                     b.Property<bool>("IsSystemContent")
                         .HasColumnType("bit")
-                        .HasColumnOrder(19)
+                        .HasColumnOrder(20)
                         .HasComment("True only for the platform's own wikis and the wikis of system-shipped modules. Only these are saved in two places (database and BASE.Contents). Immutable; set by system code only.");
 
                     b.Property<string>("Key")
@@ -195,7 +443,7 @@ namespace App.Modules.Wikis.Infrastructure.Migrations
                         .HasMaxLength(512)
                         .IsUnicode(true)
                         .HasColumnType("nvarchar(512)")
-                        .HasColumnOrder(10)
+                        .HasColumnOrder(11)
                         .HasComment("Get/Set the list item's unique key.");
 
                     b.Property<string>("LastModifiedByPrincipalId")
@@ -221,14 +469,21 @@ namespace App.Modules.Wikis.Infrastructure.Migrations
                         .HasColumnOrder(3)
                         .HasComment("The state of the Record in terms of persistence.");
 
+                    b.Property<Guid>("ReferenceContextFK")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("uniqueidentifier")
+                        .HasDefaultValue(new Guid("ba5ec0de-0000-0000-0000-000000000001"))
+                        .HasColumnOrder(901)
+                        .HasComment("The principal id of the node whose drop-down lists and settings the record uses; the home unless it says otherwise.");
+
                     b.Property<int>("ReleaseMode")
                         .HasColumnType("int")
-                        .HasColumnOrder(17)
+                        .HasColumnOrder(18)
                         .HasComment("Whether a save releases at once () or saves a draft.");
 
                     b.Property<bool>("RequiresReview")
                         .HasColumnType("bit")
-                        .HasColumnOrder(18)
+                        .HasColumnOrder(19)
                         .HasComment("When true a draft must pass through ForReview before it can be released. Default false.");
 
                     b.Property<string>("StateChangedByPrincipalId")
@@ -245,12 +500,12 @@ namespace App.Modules.Wikis.Infrastructure.Migrations
 
                     b.Property<Guid>("SubjectId")
                         .HasColumnType("uniqueidentifier")
-                        .HasColumnOrder(15)
+                        .HasColumnOrder(16)
                         .HasComment("The owning subject's id (a plain aggregate id, no foreign key; the owner lives in another module).");
 
                     b.Property<int>("SubjectKind")
                         .HasColumnType("int")
-                        .HasColumnOrder(14)
+                        .HasColumnOrder(15)
                         .HasComment("The kind of subject that owns this wiki.");
 
                     b.Property<DateTime>("SysEndTime")
@@ -278,10 +533,12 @@ namespace App.Modules.Wikis.Infrastructure.Migrations
                         .HasMaxLength(128)
                         .IsUnicode(true)
                         .HasColumnType("nvarchar(128)")
-                        .HasColumnOrder(11)
+                        .HasColumnOrder(12)
                         .HasComment("The (display) title.");
 
                     b.HasKey("Id");
+
+                    b.HasIndex("ClassificationLevelFK");
 
                     b.HasIndex("Enabled")
                         .HasDatabaseName("IX_Wiki_Enabled");
@@ -297,9 +554,33 @@ namespace App.Modules.Wikis.Infrastructure.Migrations
                     b.HasIndex("RecordState")
                         .HasDatabaseName("IX_Wikis_RecordState");
 
+                    b.HasIndex("HomeContextFK", "ClassificationLevelFK", "CreatedOnUtc", "Id")
+                        .IsDescending(false, false, true, false)
+                        .HasDatabaseName("IX_Wiki_Access_HomeContextFK_Level_CreatedOnUtc")
+                        .HasFilter("[RecordState] = 4");
+
+                    b.HasIndex("HomeContextFK", "ClassificationLevelFK", "Title", "Id")
+                        .HasDatabaseName("IX_Wiki_Access_HomeContextFK_Level_Title")
+                        .HasFilter("[RecordState] = 4");
+
                     b.HasIndex("SubjectKind", "SubjectId", "Key", "CultureCode")
                         .IsUnique()
                         .HasDatabaseName("UX_Wiki_SubjectKind_SubjectId_Key_CultureCode");
+
+                    b.HasIndex(new[] { "HomeContextFK", "ClassificationLevelFK", "CreatedOnUtc", "Id" }, "IX_Wiki_Access_Archived")
+                        .IsDescending(false, false, true, false)
+                        .HasFilter("[RecordState] = 5");
+
+                    b.HasIndex(new[] { "CreatedOnUtc", "Id" }, "IX_Wiki_Access_Walk_CreatedOnUtc")
+                        .IsDescending(true, false)
+                        .HasFilter("[RecordState] = 4");
+
+                    SqlServerIndexBuilderExtensions.IncludeProperties(b.HasIndex(new[] { "CreatedOnUtc", "Id" }, "IX_Wiki_Access_Walk_CreatedOnUtc"), new[] { "HomeContextFK", "ClassificationLevelFK" });
+
+                    b.HasIndex(new[] { "Title", "Id" }, "IX_Wiki_Access_Walk_Title")
+                        .HasFilter("[RecordState] = 4");
+
+                    SqlServerIndexBuilderExtensions.IncludeProperties(b.HasIndex(new[] { "Title", "Id" }, "IX_Wiki_Access_Walk_Title"), new[] { "HomeContextFK", "ClassificationLevelFK" });
 
                     b.ToTable("Wikis", "wikis_wikis", t =>
                         {
@@ -780,15 +1061,20 @@ namespace App.Modules.Wikis.Infrastructure.Migrations
                         .IsRequired()
                         .IsUnicode(true)
                         .HasColumnType("nvarchar(max)")
-                        .HasColumnOrder(16)
+                        .HasColumnOrder(17)
                         .HasComment("The live Markdown (or other declared format) text that readers see.");
+
+                    b.Property<Guid?>("ClassificationLevelFK")
+                        .HasColumnType("uniqueidentifier")
+                        .HasColumnOrder(10)
+                        .HasComment("The classification level of the record; null only on rows no rule covers.");
 
                     b.Property<string>("ContentFormatKey")
                         .IsRequired()
                         .HasMaxLength(256)
                         .IsUnicode(true)
                         .HasColumnType("nvarchar(256)")
-                        .HasColumnOrder(17)
+                        .HasColumnOrder(18)
                         .HasComment("The declared content format of (for example markdown).");
 
                     b.Property<string>("ContentHash")
@@ -796,7 +1082,7 @@ namespace App.Modules.Wikis.Infrastructure.Migrations
                         .HasMaxLength(64)
                         .IsUnicode(true)
                         .HasColumnType("nvarchar(64)")
-                        .HasColumnOrder(18)
+                        .HasColumnOrder(19)
                         .HasComment("SHA-256 (lower-case hex) of with line endings normalised to LF.");
 
                     b.Property<string>("CreatedByPrincipalId")
@@ -816,15 +1102,22 @@ namespace App.Modules.Wikis.Infrastructure.Migrations
                         .HasMaxLength(4000)
                         .IsUnicode(true)
                         .HasColumnType("nvarchar(4000)")
-                        .HasColumnOrder(11)
+                        .HasColumnOrder(12)
                         .HasComment("The textual Description.");
 
                     b.Property<bool>("Enabled")
                         .ValueGeneratedOnAdd()
                         .HasColumnType("bit")
                         .HasDefaultValue(true)
-                        .HasColumnOrder(12)
+                        .HasColumnOrder(13)
                         .HasComment("Get/Set whether the entity is enabled or not.");
+
+                    b.Property<Guid>("HomeContextFK")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("uniqueidentifier")
+                        .HasDefaultValue(new Guid("ba5ec0de-0000-0000-0000-000000000001"))
+                        .HasColumnOrder(900)
+                        .HasComment("The principal id of the node the record lives in; roles held on it (or above it, and below) reach the record. Platform when nothing better is known.");
 
                     b.Property<string>("LastModifiedByPrincipalId")
                         .IsRequired()
@@ -841,17 +1134,17 @@ namespace App.Modules.Wikis.Infrastructure.Migrations
 
                     b.Property<int>("LifecycleState")
                         .HasColumnType("int")
-                        .HasColumnOrder(19)
+                        .HasColumnOrder(20)
                         .HasComment("Publishing state, from the app-wide : Draft (never released), ForReview or Released.");
 
                     b.Property<int>("MirrorState")
                         .HasColumnType("int")
-                        .HasColumnOrder(22)
+                        .HasColumnOrder(23)
                         .HasComment("Whether the file copy of this page matches this row (system wikis only).");
 
                     b.Property<DateTime?>("MirrorVerifiedOnUtc")
                         .HasColumnType("datetime2")
-                        .HasColumnOrder(23)
+                        .HasColumnOrder(24)
                         .HasComment("When the file copy was last read back and verified, or null.");
 
                     b.Property<string>("Path")
@@ -859,7 +1152,7 @@ namespace App.Modules.Wikis.Infrastructure.Migrations
                         .HasMaxLength(256)
                         .IsUnicode(true)
                         .HasColumnType("nvarchar(256)")
-                        .HasColumnOrder(14)
+                        .HasColumnOrder(15)
                         .HasComment("The canonical full path of this page within its wiki (for example engineering/onboarding/setup), unique within the wiki.");
 
                     b.Property<int>("RecordMutability")
@@ -872,16 +1165,23 @@ namespace App.Modules.Wikis.Infrastructure.Migrations
                         .HasColumnOrder(3)
                         .HasComment("The state of the Record in terms of persistence.");
 
+                    b.Property<Guid>("ReferenceContextFK")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("uniqueidentifier")
+                        .HasDefaultValue(new Guid("ba5ec0de-0000-0000-0000-000000000001"))
+                        .HasColumnOrder(901)
+                        .HasComment("The principal id of the node whose drop-down lists and settings the record uses; the home unless it says otherwise.");
+
                     b.Property<DateTime?>("ReleasedOnUtc")
                         .HasColumnType("datetime2")
-                        .HasColumnOrder(20)
+                        .HasColumnOrder(21)
                         .HasComment("When this page was last released, or null if it never has been.");
 
                     b.Property<string>("SeedHash")
                         .HasMaxLength(64)
                         .IsUnicode(true)
                         .HasColumnType("nvarchar(64)")
-                        .HasColumnOrder(21)
+                        .HasColumnOrder(22)
                         .HasComment("The hash of the text a module bundle last shipped for this page, or null if none did.");
 
                     b.Property<string>("Slug")
@@ -889,7 +1189,7 @@ namespace App.Modules.Wikis.Infrastructure.Migrations
                         .HasMaxLength(256)
                         .IsUnicode(true)
                         .HasColumnType("nvarchar(256)")
-                        .HasColumnOrder(15)
+                        .HasColumnOrder(16)
                         .HasComment("The derived last segment of ; not an independent authority.");
 
                     b.Property<string>("StateChangedByPrincipalId")
@@ -929,15 +1229,17 @@ namespace App.Modules.Wikis.Infrastructure.Migrations
                         .HasMaxLength(128)
                         .IsUnicode(true)
                         .HasColumnType("nvarchar(128)")
-                        .HasColumnOrder(10)
+                        .HasColumnOrder(11)
                         .HasComment("The (display) title.");
 
                     b.Property<Guid>("WikiFK")
                         .HasColumnType("uniqueidentifier")
-                        .HasColumnOrder(13)
+                        .HasColumnOrder(14)
                         .HasComment("FK to the owning .");
 
                     b.HasKey("Id");
+
+                    b.HasIndex("ClassificationLevelFK");
 
                     b.HasIndex("Enabled")
                         .HasDatabaseName("IX_WikiPage_Enabled");
@@ -958,6 +1260,30 @@ namespace App.Modules.Wikis.Infrastructure.Migrations
 
                     b.HasIndex("WikiFK", "Slug")
                         .HasDatabaseName("IX_WikiPage_WikiFK_Slug");
+
+                    b.HasIndex("HomeContextFK", "ClassificationLevelFK", "CreatedOnUtc", "Id")
+                        .IsDescending(false, false, true, false)
+                        .HasDatabaseName("IX_WikiPage_Access_HomeContextFK_Level_CreatedOnUtc")
+                        .HasFilter("[RecordState] = 4");
+
+                    b.HasIndex("HomeContextFK", "ClassificationLevelFK", "Title", "Id")
+                        .HasDatabaseName("IX_WikiPage_Access_HomeContextFK_Level_Title")
+                        .HasFilter("[RecordState] = 4");
+
+                    b.HasIndex(new[] { "HomeContextFK", "ClassificationLevelFK", "CreatedOnUtc", "Id" }, "IX_WikiPage_Access_Archived")
+                        .IsDescending(false, false, true, false)
+                        .HasFilter("[RecordState] = 5");
+
+                    b.HasIndex(new[] { "CreatedOnUtc", "Id" }, "IX_WikiPage_Access_Walk_CreatedOnUtc")
+                        .IsDescending(true, false)
+                        .HasFilter("[RecordState] = 4");
+
+                    SqlServerIndexBuilderExtensions.IncludeProperties(b.HasIndex(new[] { "CreatedOnUtc", "Id" }, "IX_WikiPage_Access_Walk_CreatedOnUtc"), new[] { "HomeContextFK", "ClassificationLevelFK" });
+
+                    b.HasIndex(new[] { "Title", "Id" }, "IX_WikiPage_Access_Walk_Title")
+                        .HasFilter("[RecordState] = 4");
+
+                    SqlServerIndexBuilderExtensions.IncludeProperties(b.HasIndex(new[] { "Title", "Id" }, "IX_WikiPage_Access_Walk_Title"), new[] { "HomeContextFK", "ClassificationLevelFK" });
 
                     b.ToTable("WikiPages", "wikis_wikis", t =>
                         {
@@ -1136,12 +1462,17 @@ namespace App.Modules.Wikis.Infrastructure.Migrations
                         .HasColumnOrder(0)
                         .HasComment("Gets or sets the identifier.");
 
+                    b.Property<Guid?>("ClassificationLevelFK")
+                        .HasColumnType("uniqueidentifier")
+                        .HasColumnOrder(10)
+                        .HasComment("The classification level of the record; null only on rows no rule covers.");
+
                     b.Property<string>("ContentFormatKey")
                         .IsRequired()
                         .HasMaxLength(256)
                         .IsUnicode(true)
                         .HasColumnType("nvarchar(256)")
-                        .HasColumnOrder(14)
+                        .HasColumnOrder(15)
                         .HasComment("The declared content format the template scaffolds in (per the ADR-018E content-format DSL, e.g. markdown). New pages created from this template start in this format so the editor emits a declared format from the outset.");
 
                     b.Property<string>("CreatedByPrincipalId")
@@ -1161,22 +1492,29 @@ namespace App.Modules.Wikis.Infrastructure.Migrations
                         .HasMaxLength(4000)
                         .IsUnicode(true)
                         .HasColumnType("nvarchar(4000)")
-                        .HasColumnOrder(12)
+                        .HasColumnOrder(13)
                         .HasComment("The textual Description.");
 
                     b.Property<bool>("Enabled")
                         .ValueGeneratedOnAdd()
                         .HasColumnType("bit")
                         .HasDefaultValue(true)
-                        .HasColumnOrder(13)
+                        .HasColumnOrder(14)
                         .HasComment("Get/Set whether the entity is enabled or not.");
+
+                    b.Property<Guid>("HomeContextFK")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("uniqueidentifier")
+                        .HasDefaultValue(new Guid("ba5ec0de-0000-0000-0000-000000000001"))
+                        .HasColumnOrder(900)
+                        .HasComment("The principal id of the node the record lives in; roles held on it (or above it, and below) reach the record. Platform when nothing better is known.");
 
                     b.Property<string>("Key")
                         .IsRequired()
                         .HasMaxLength(512)
                         .IsUnicode(true)
                         .HasColumnType("nvarchar(512)")
-                        .HasColumnOrder(10)
+                        .HasColumnOrder(11)
                         .HasComment("Get/Set the list item's unique key.");
 
                     b.Property<string>("LastModifiedByPrincipalId")
@@ -1201,6 +1539,13 @@ namespace App.Modules.Wikis.Infrastructure.Migrations
                         .HasColumnType("int")
                         .HasColumnOrder(3)
                         .HasComment("The state of the Record in terms of persistence.");
+
+                    b.Property<Guid>("ReferenceContextFK")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("uniqueidentifier")
+                        .HasDefaultValue(new Guid("ba5ec0de-0000-0000-0000-000000000001"))
+                        .HasColumnOrder(901)
+                        .HasComment("The principal id of the node whose drop-down lists and settings the record uses; the home unless it says otherwise.");
 
                     b.Property<string>("StateChangedByPrincipalId")
                         .HasMaxLength(36)
@@ -1239,15 +1584,17 @@ namespace App.Modules.Wikis.Infrastructure.Migrations
                         .HasMaxLength(128)
                         .IsUnicode(true)
                         .HasColumnType("nvarchar(128)")
-                        .HasColumnOrder(11)
+                        .HasColumnOrder(12)
                         .HasComment("The (display) title.");
 
                     b.Property<Guid>("WikiFK")
                         .HasColumnType("uniqueidentifier")
-                        .HasColumnOrder(15)
+                        .HasColumnOrder(16)
                         .HasComment("FK to the owning root the template belongs to. Navigable, so the suffix is FK, not Id.");
 
                     b.HasKey("Id");
+
+                    b.HasIndex("ClassificationLevelFK");
 
                     b.HasIndex("Enabled")
                         .HasDatabaseName("IX_WikiTemplate_Enabled");
@@ -1269,6 +1616,30 @@ namespace App.Modules.Wikis.Infrastructure.Migrations
                     b.HasIndex("WikiFK", "Key")
                         .IsUnique()
                         .HasDatabaseName("IX_WikiTemplates_WikiFK_Key");
+
+                    b.HasIndex("HomeContextFK", "ClassificationLevelFK", "CreatedOnUtc", "Id")
+                        .IsDescending(false, false, true, false)
+                        .HasDatabaseName("IX_WikiTemplate_Access_HomeContextFK_Level_CreatedOnUtc")
+                        .HasFilter("[RecordState] = 4");
+
+                    b.HasIndex("HomeContextFK", "ClassificationLevelFK", "Title", "Id")
+                        .HasDatabaseName("IX_WikiTemplate_Access_HomeContextFK_Level_Title")
+                        .HasFilter("[RecordState] = 4");
+
+                    b.HasIndex(new[] { "HomeContextFK", "ClassificationLevelFK", "CreatedOnUtc", "Id" }, "IX_WikiTemplate_Access_Archived")
+                        .IsDescending(false, false, true, false)
+                        .HasFilter("[RecordState] = 5");
+
+                    b.HasIndex(new[] { "CreatedOnUtc", "Id" }, "IX_WikiTemplate_Access_Walk_CreatedOnUtc")
+                        .IsDescending(true, false)
+                        .HasFilter("[RecordState] = 4");
+
+                    SqlServerIndexBuilderExtensions.IncludeProperties(b.HasIndex(new[] { "CreatedOnUtc", "Id" }, "IX_WikiTemplate_Access_Walk_CreatedOnUtc"), new[] { "HomeContextFK", "ClassificationLevelFK" });
+
+                    b.HasIndex(new[] { "Title", "Id" }, "IX_WikiTemplate_Access_Walk_Title")
+                        .HasFilter("[RecordState] = 4");
+
+                    SqlServerIndexBuilderExtensions.IncludeProperties(b.HasIndex(new[] { "Title", "Id" }, "IX_WikiTemplate_Access_Walk_Title"), new[] { "HomeContextFK", "ClassificationLevelFK" });
 
                     b.ToTable("WikiTemplates", "wikis_wikis", t =>
                         {

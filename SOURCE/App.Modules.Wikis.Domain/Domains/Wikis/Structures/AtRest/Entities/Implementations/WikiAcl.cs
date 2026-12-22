@@ -1,3 +1,4 @@
+using App.Modules.Sys.Shared.Domains.Persistence.Models;
 using App.Modules.Sys.Shared.Domains.Persistence.Models.Implementations.Base;
 
 namespace App.Modules.Wikis.Domain.Domains.Wikis.Entities.Implementations
@@ -26,7 +27,7 @@ namespace App.Modules.Wikis.Domain.Domains.Wikis.Entities.Implementations
     /// must never act as an existence or content oracle for content the reader cannot see.
     /// </para>
     /// </remarks>
-    public class WikiAcl : DefaultEntityBase
+    public class WikiAcl : DefaultEntityBase, IAggregatePart<Wiki>, IAggregatePart<WikiPage>
     {
         /// <summary>
         /// FK to the <see cref="Wiki"/> root this grant applies to, when the

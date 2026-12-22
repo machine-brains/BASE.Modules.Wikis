@@ -1,3 +1,4 @@
+using App.Modules.Sys.Substrate.Domains.Records.Models;
 using App.Modules.Sys.Shared.Domains.Persistence.Models;
 using App.Modules.Sys.Substrate.Domains.Models;
 
@@ -11,8 +12,11 @@ namespace App.Modules.Wikis.Application.Domains.Wikis.Structures.InTransit.Dtos
     /// text is saved through <see cref="WikiPageContentWriteDto"/> and the state changes only through the
     /// save, release and discard actions. Invariant: no field can change what readers see.
     /// </remarks>
-    public class WikiPageWriteDto : IHasGuidId, IHasTitleAndDescription, IHasEnabled
+    public class WikiPageWriteDto : IHasGuidId, IHasTitleAndDescription, IHasEnabled, IAggregateRootDto
     {
+        /// <summary>The classification level; when adding, none means the default of the record type.</summary>
+        public Guid? ClassificationLevelFK { get; set; }
+
         /// <inheritdoc />
         public Guid Id { get; set; }
 
