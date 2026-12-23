@@ -44,9 +44,7 @@ namespace App.Modules.Wikis.Infrastructure.Domains.Wikis.Configurations
 
             // Phase 5: Indexes.
             // Section key is unique within a template.
-            builder.HasIndex(e => new { e.WikiTemplateFK, e.Key })
-                .IsUnique()
-                .HasDatabaseName("IX_WikiTemplateSections_WikiTemplateFK_Key");
+            builder.DefineIndex(e => new { e.WikiTemplateFK, e.Key }, isUnique: true);
         }
     }
 }

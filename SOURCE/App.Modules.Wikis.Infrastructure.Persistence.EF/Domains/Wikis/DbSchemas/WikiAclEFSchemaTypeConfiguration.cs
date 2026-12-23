@@ -50,13 +50,6 @@ namespace App.Modules.Wikis.Infrastructure.Domains.Wikis.Configurations
             // Phase 2: Base entity.
             builder.DefineDefaultEntityBase(ref order);
 
-            // Phase 3: Entity-specific primitives.
-            builder.DefineGuid(x => x.PrincipalId, ref order, isRequired: true);
-            builder.DefineInt(x => x.PrincipalType, ref order, isRequired: true);
-            builder.DefineString(x => x.PermissionKey, ref order, isRequired: true);
-            // Namespace scope: a path prefix within the wiki (null for a whole-wiki or page grant).
-            builder.DefineString(x => x.PathPrefix, ref order, isRequired: false, maxLength: App.Modules.Wikis.Domain.Domains.Wikis.Services.WikiPathRules.MaxPathLength);
-
             // Phase 4: Relationships — optional, mutually-exclusive scopes.
             // Direct wiki scope uses ClientSetNull (emitted as ON DELETE NO ACTION)
             // to avoid a second SQL Server cascade path into WikiAcls; EF still
@@ -77,10 +70,16 @@ namespace App.Modules.Wikis.Infrastructure.Domains.Wikis.Configurations
                 ref order,
                 onDelete: DeleteBehavior.SetNull);
 
+            // Phase 3: Entity-specific primitives.
+            builder.DefineGuid(x => x.PrincipalId, ref order, isRequired: true);
+            builder.DefineInt(x => x.PrincipalType, ref order, isRequired: true);
+            builder.DefineString(x => x.PermissionKey, ref order, isRequired: true);
+            // Namespace scope: a path prefix within the wiki (null for a whole-wiki or page grant).
+            builder.DefineString(x => x.PathPrefix, ref order, isRequired: false, maxLength: App.Modules.Wikis.Domain.Domains.Wikis.Services.WikiPathRules.MaxPathLength);
+
             // Phase 5: Indexes.
             // Fast lookup of all grants for a principal when resolving access.
-            builder.HasIndex(e => new { e.PrincipalId, e.PrincipalType })
-                .HasDatabaseName("IX_WikiAcls_PrincipalId_PrincipalType");
+            builder.DefineIndex(e => new { e.PrincipalId, e.PrincipalType });
         }
     }
 }

@@ -12,7 +12,7 @@ using Microsoft.EntityFrameworkCore.Storage.ValueConversion;
 namespace App.Modules.Wikis.Infrastructure.Migrations
 {
     [DbContext(typeof(ModuleDbContext))]
-    [Migration("20261223153408_InitialCreate")]
+    [Migration("20261223194803_InitialCreate")]
     partial class InitialCreate
     {
         /// <inheritdoc />
@@ -639,7 +639,7 @@ namespace App.Modules.Wikis.Infrastructure.Migrations
                         .HasMaxLength(256)
                         .IsUnicode(true)
                         .HasColumnType("nvarchar(256)")
-                        .HasColumnOrder(13)
+                        .HasColumnOrder(15)
                         .HasComment("The namespace (path prefix) this grant applies to within : the page at exactly this path and every page beneath it. null for a whole-wiki or page-scoped grant. Stored normalised, without leading or trailing separators.");
 
                     b.Property<string>("PermissionKey")
@@ -647,17 +647,17 @@ namespace App.Modules.Wikis.Infrastructure.Migrations
                         .HasMaxLength(256)
                         .IsUnicode(true)
                         .HasColumnType("nvarchar(256)")
-                        .HasColumnOrder(12)
+                        .HasColumnOrder(14)
                         .HasComment("The permission key granted, e.g. Wiki:Read or WikiPage:Write, composed from permission constants rather than a magic string at the call site.");
 
                     b.Property<Guid>("PrincipalId")
                         .HasColumnType("uniqueidentifier")
-                        .HasColumnOrder(10)
+                        .HasColumnOrder(12)
                         .HasComment("The identifier of the principal the grant is issued to. Interpreted together with .");
 
                     b.Property<int>("PrincipalType")
                         .HasColumnType("int")
-                        .HasColumnOrder(11)
+                        .HasColumnOrder(13)
                         .HasComment("The kind of principal (User, Group, Workspace, or Everyone), stored as the integer of the shared PrincipalType contract to avoid a hard enum dependency leaking into this Shared model.");
 
                     b.Property<int>("RecordMutability")
@@ -704,12 +704,12 @@ namespace App.Modules.Wikis.Infrastructure.Migrations
 
                     b.Property<Guid?>("WikiFK")
                         .HasColumnType("uniqueidentifier")
-                        .HasColumnOrder(14)
+                        .HasColumnOrder(10)
                         .HasComment("FK to the root this grant applies to, when the grant is wiki-wide or namespace-scoped. null when the grant is page-scoped.");
 
                     b.Property<Guid?>("WikiPageFK")
                         .HasColumnType("uniqueidentifier")
-                        .HasColumnOrder(15)
+                        .HasColumnOrder(11)
                         .HasComment("FK to the this grant applies to, when the grant is page-scoped. null when the grant is wiki-wide.");
 
                     b.HasKey("Id");
@@ -728,7 +728,7 @@ namespace App.Modules.Wikis.Infrastructure.Migrations
                         .HasDatabaseName("IX_WikiAcl_WikiPageFK");
 
                     b.HasIndex("PrincipalId", "PrincipalType")
-                        .HasDatabaseName("IX_WikiAcls_PrincipalId_PrincipalType");
+                        .HasDatabaseName("IX_WikiAcl_PrincipalId_PrincipalType");
 
                     b.ToTable("WikiAcls", "wikis_wikis", t =>
                         {
@@ -927,12 +927,12 @@ namespace App.Modules.Wikis.Infrastructure.Migrations
                         .HasMaxLength(256)
                         .IsUnicode(true)
                         .HasColumnType("nvarchar(256)")
-                        .HasColumnOrder(12)
+                        .HasColumnOrder(13)
                         .HasComment("Logical page-vicinity media name (for example, media:hero.png) used as the bounded background asset reference.");
 
                     b.Property<int>("ContrastMode")
                         .HasColumnType("int")
-                        .HasColumnOrder(14)
+                        .HasColumnOrder(15)
                         .HasComment("Bounded text contrast mode controlling the foreground treatment over the background image.");
 
                     b.Property<string>("CreatedByPrincipalId")
@@ -963,7 +963,7 @@ namespace App.Modules.Wikis.Infrastructure.Migrations
 
                     b.Property<int>("OverlayOpacityMode")
                         .HasColumnType("int")
-                        .HasColumnOrder(13)
+                        .HasColumnOrder(14)
                         .HasComment("Bounded overlay opacity mode controlling how strongly the background image is muted behind foreground content.");
 
                     b.Property<int>("RecordMutability")
@@ -980,7 +980,7 @@ namespace App.Modules.Wikis.Infrastructure.Migrations
                         .HasMaxLength(256)
                         .IsUnicode(true)
                         .HasColumnType("nvarchar(256)")
-                        .HasColumnOrder(11)
+                        .HasColumnOrder(12)
                         .HasComment("Stable section key (markdown heading slug / rendered heading id) this style applies to. Null or empty means the style decorates the whole page wrapper rather than one specific section.");
 
                     b.Property<string>("StateChangedByPrincipalId")
@@ -1017,7 +1017,7 @@ namespace App.Modules.Wikis.Infrastructure.Migrations
 
                     b.Property<Guid>("WikiPageFK")
                         .HasColumnType("uniqueidentifier")
-                        .HasColumnOrder(15)
+                        .HasColumnOrder(11)
                         .HasComment("FK to the owning whose rendered output this style decorates.");
 
                     b.HasKey("Id");
@@ -1034,6 +1034,7 @@ namespace App.Modules.Wikis.Infrastructure.Migrations
 
                     b.HasIndex("WikiPageFK", "SectionKey")
                         .IsUnique()
+                        .HasDatabaseName("UX_WikiNodeStyle_WikiPageFK_SectionKey")
                         .HasFilter("[SectionKey] IS NOT NULL");
 
                     b.ToTable("WikiNodeStyles", "wikis_wikis", t =>
@@ -1475,7 +1476,7 @@ namespace App.Modules.Wikis.Infrastructure.Migrations
                         .HasMaxLength(256)
                         .IsUnicode(true)
                         .HasColumnType("nvarchar(256)")
-                        .HasColumnOrder(15)
+                        .HasColumnOrder(16)
                         .HasComment("The declared content format the template scaffolds in (per the ADR-018E content-format DSL, e.g. markdown). New pages created from this template start in this format so the editor emits a declared format from the outset.");
 
                     b.Property<string>("CreatedByPrincipalId")
@@ -1592,7 +1593,7 @@ namespace App.Modules.Wikis.Infrastructure.Migrations
 
                     b.Property<Guid>("WikiFK")
                         .HasColumnType("uniqueidentifier")
-                        .HasColumnOrder(16)
+                        .HasColumnOrder(15)
                         .HasComment("FK to the owning root the template belongs to. Navigable, so the suffix is FK, not Id.");
 
                     b.HasKey("Id");
@@ -1618,7 +1619,7 @@ namespace App.Modules.Wikis.Infrastructure.Migrations
 
                     b.HasIndex("WikiFK", "Key")
                         .IsUnique()
-                        .HasDatabaseName("IX_WikiTemplates_WikiFK_Key");
+                        .HasDatabaseName("UX_WikiTemplate_WikiFK_Key");
 
                     b.HasIndex("HomeContextFK", "ClassificationLevelFK", "CreatedOnUtc", "Id")
                         .IsDescending(false, false, true, false)
@@ -1722,12 +1723,12 @@ namespace App.Modules.Wikis.Infrastructure.Migrations
                         .HasMaxLength(256)
                         .IsUnicode(true)
                         .HasColumnType("nvarchar(256)")
-                        .HasColumnOrder(14)
+                        .HasColumnOrder(15)
                         .HasComment("Optional slug prefix this binding scopes to (e.g. how-to/). Empty when the binding scopes by , or to bind the whole wiki.");
 
                     b.Property<Guid?>("ScopeWikiPageFK")
                         .HasColumnType("uniqueidentifier")
-                        .HasColumnOrder(15)
+                        .HasColumnOrder(12)
                         .HasComment("Optional FK to a whose subtree this binding scopes to. null means the binding scopes by instead.");
 
                     b.Property<string>("StateChangedByPrincipalId")
@@ -1764,12 +1765,12 @@ namespace App.Modules.Wikis.Infrastructure.Migrations
 
                     b.Property<Guid>("WikiId")
                         .HasColumnType("uniqueidentifier")
-                        .HasColumnOrder(13)
+                        .HasColumnOrder(14)
                         .HasComment("Id of the owning root the binding lives in. Deliberately a non-navigable aggregate id (no Wiki navigation): the binding already cascades from its (which is itself owned by the wiki), so adding a second direct Wiki -> Binding cascade would create multiple cascade paths that SQL Server rejects. This scalar is kept purely as a denormalised scope/query key, following the \"plain id to avoid a cycle\" precedent.");
 
                     b.Property<Guid>("WikiTemplateFK")
                         .HasColumnType("uniqueidentifier")
-                        .HasColumnOrder(12)
+                        .HasColumnOrder(13)
                         .HasComment("FK to the being bound. Navigable, so the suffix is FK, not Id.");
 
                     b.HasKey("Id");
@@ -1794,7 +1795,7 @@ namespace App.Modules.Wikis.Infrastructure.Migrations
                     b.HasIndex("WikiTemplateFK");
 
                     b.HasIndex("WikiId", "PrecedenceOrder")
-                        .HasDatabaseName("IX_WikiTemplateBindings_WikiId_PrecedenceOrder");
+                        .HasDatabaseName("IX_WikiTemplateBinding_WikiId_PrecedenceOrder");
 
                     b.ToTable("WikiTemplateBindings", "wikis_wikis", t =>
                         {
@@ -1954,7 +1955,7 @@ namespace App.Modules.Wikis.Infrastructure.Migrations
 
                     b.HasIndex("WikiTemplateFK", "Key")
                         .IsUnique()
-                        .HasDatabaseName("IX_WikiTemplateSections_WikiTemplateFK_Key");
+                        .HasDatabaseName("UX_WikiTemplateSection_WikiTemplateFK_Key");
 
                     b.ToTable("WikiTemplateSections", "wikis_wikis", t =>
                         {

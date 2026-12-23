@@ -162,8 +162,8 @@ namespace App.Modules.Wikis.Infrastructure.Migrations
                     Title = table.Column<string>(type: "nvarchar(128)", maxLength: 128, nullable: false, comment: "The (display) title."),
                     Description = table.Column<string>(type: "nvarchar(4000)", maxLength: 4000, nullable: true, comment: "The textual Description."),
                     Enabled = table.Column<bool>(type: "bit", nullable: false, defaultValue: true, comment: "Get/Set whether the entity is enabled or not."),
-                    ContentFormatKey = table.Column<string>(type: "nvarchar(256)", maxLength: 256, nullable: false, comment: "The declared content format the template scaffolds in (per the ADR-018E content-format DSL, e.g. markdown). New pages created from this template start in this format so the editor emits a declared format from the outset."),
                     WikiFK = table.Column<Guid>(type: "uniqueidentifier", nullable: false, comment: "FK to the owning root the template belongs to. Navigable, so the suffix is FK, not Id."),
+                    ContentFormatKey = table.Column<string>(type: "nvarchar(256)", maxLength: 256, nullable: false, comment: "The declared content format the template scaffolds in (per the ADR-018E content-format DSL, e.g. markdown). New pages created from this template start in this format so the editor emits a declared format from the outset."),
                     HomeContextFK = table.Column<Guid>(type: "uniqueidentifier", nullable: false, defaultValue: new Guid("ba5ec0de-0000-0000-0000-000000000001"), comment: "The principal id of the node the record lives in; roles held on it (or above it, and below) reach the record. Platform when nothing better is known."),
                     ReferenceContextFK = table.Column<Guid>(type: "uniqueidentifier", nullable: false, defaultValue: new Guid("ba5ec0de-0000-0000-0000-000000000001"), comment: "The principal id of the node whose drop-down lists and settings the record uses; the home unless it says otherwise."),
                     SysEndTime = table.Column<DateTime>(type: "datetime2", nullable: false, comment: "Stores the Sys End Time value for the Wiki Template record.")
@@ -204,12 +204,12 @@ namespace App.Modules.Wikis.Infrastructure.Migrations
                     LastModifiedByPrincipalId = table.Column<string>(type: "varchar(36)", unicode: false, maxLength: 36, nullable: false, comment: "Gets or sets the principal id who last modified the record."),
                     StateChangedOnDateTimeUtc = table.Column<DateTimeOffset>(type: "datetimeoffset", nullable: true, comment: "Gets or sets the date when record state changed (nullable for soft delete)."),
                     StateChangedByPrincipalId = table.Column<string>(type: "varchar(36)", unicode: false, maxLength: 36, nullable: true, comment: "Gets or sets the principal id who changed the state (nullable)."),
+                    WikiFK = table.Column<Guid>(type: "uniqueidentifier", nullable: true, comment: "FK to the root this grant applies to, when the grant is wiki-wide or namespace-scoped. null when the grant is page-scoped."),
+                    WikiPageFK = table.Column<Guid>(type: "uniqueidentifier", nullable: true, comment: "FK to the this grant applies to, when the grant is page-scoped. null when the grant is wiki-wide."),
                     PrincipalId = table.Column<Guid>(type: "uniqueidentifier", nullable: false, comment: "The identifier of the principal the grant is issued to. Interpreted together with ."),
                     PrincipalType = table.Column<int>(type: "int", nullable: false, comment: "The kind of principal (User, Group, Workspace, or Everyone), stored as the integer of the shared PrincipalType contract to avoid a hard enum dependency leaking into this Shared model."),
                     PermissionKey = table.Column<string>(type: "nvarchar(256)", maxLength: 256, nullable: false, comment: "The permission key granted, e.g. Wiki:Read or WikiPage:Write, composed from permission constants rather than a magic string at the call site."),
                     PathPrefix = table.Column<string>(type: "nvarchar(256)", maxLength: 256, nullable: true, comment: "The namespace (path prefix) this grant applies to within : the page at exactly this path and every page beneath it. null for a whole-wiki or page-scoped grant. Stored normalised, without leading or trailing separators."),
-                    WikiFK = table.Column<Guid>(type: "uniqueidentifier", nullable: true, comment: "FK to the root this grant applies to, when the grant is wiki-wide or namespace-scoped. null when the grant is page-scoped."),
-                    WikiPageFK = table.Column<Guid>(type: "uniqueidentifier", nullable: true, comment: "FK to the this grant applies to, when the grant is page-scoped. null when the grant is wiki-wide."),
                     SysEndTime = table.Column<DateTime>(type: "datetime2", nullable: false, comment: "Stores the Sys End Time value for the Wiki Acl record.")
                         .Annotation("SqlServer:TemporalIsPeriodEndColumn", true),
                     SysStartTime = table.Column<DateTime>(type: "datetime2", nullable: false, comment: "Stores the Sys Start Time value for the Wiki Acl record.")
@@ -314,11 +314,11 @@ namespace App.Modules.Wikis.Infrastructure.Migrations
                     LastModifiedByPrincipalId = table.Column<string>(type: "varchar(36)", unicode: false, maxLength: 36, nullable: false, comment: "Gets or sets the principal id who last modified the record."),
                     StateChangedOnDateTimeUtc = table.Column<DateTimeOffset>(type: "datetimeoffset", nullable: true, comment: "Gets or sets the date when record state changed (nullable for soft delete)."),
                     StateChangedByPrincipalId = table.Column<string>(type: "varchar(36)", unicode: false, maxLength: 36, nullable: true, comment: "Gets or sets the principal id who changed the state (nullable)."),
+                    WikiPageFK = table.Column<Guid>(type: "uniqueidentifier", nullable: false, comment: "FK to the owning whose rendered output this style decorates."),
                     SectionKey = table.Column<string>(type: "nvarchar(256)", maxLength: 256, nullable: true, comment: "Stable section key (markdown heading slug / rendered heading id) this style applies to. Null or empty means the style decorates the whole page wrapper rather than one specific section."),
                     BackgroundMediaName = table.Column<string>(type: "nvarchar(256)", maxLength: 256, nullable: false, comment: "Logical page-vicinity media name (for example, media:hero.png) used as the bounded background asset reference."),
                     OverlayOpacityMode = table.Column<int>(type: "int", nullable: false, comment: "Bounded overlay opacity mode controlling how strongly the background image is muted behind foreground content."),
                     ContrastMode = table.Column<int>(type: "int", nullable: false, comment: "Bounded text contrast mode controlling the foreground treatment over the background image."),
-                    WikiPageFK = table.Column<Guid>(type: "uniqueidentifier", nullable: false, comment: "FK to the owning whose rendered output this style decorates."),
                     SysEndTime = table.Column<DateTime>(type: "datetime2", nullable: false, comment: "Stores the Sys End Time value for the Wiki Node Style record.")
                         .Annotation("SqlServer:TemporalIsPeriodEndColumn", true),
                     SysStartTime = table.Column<DateTime>(type: "datetime2", nullable: false, comment: "Stores the Sys Start Time value for the Wiki Node Style record.")
@@ -399,10 +399,10 @@ namespace App.Modules.Wikis.Infrastructure.Migrations
                     StateChangedByPrincipalId = table.Column<string>(type: "varchar(36)", unicode: false, maxLength: 36, nullable: true, comment: "Gets or sets the principal id who changed the state (nullable)."),
                     Enabled = table.Column<bool>(type: "bit", nullable: false, defaultValue: true, comment: "Get/Set whether the entity is enabled or not."),
                     PrecedenceOrder = table.Column<int>(type: "int", nullable: false, defaultValue: 0, comment: "The deterministic evaluation order for this entity. Lower values are evaluated first. Must be unique within the evaluation context to avoid ambiguous resolution."),
+                    ScopeWikiPageFK = table.Column<Guid>(type: "uniqueidentifier", nullable: true, comment: "Optional FK to a whose subtree this binding scopes to. null means the binding scopes by instead."),
                     WikiTemplateFK = table.Column<Guid>(type: "uniqueidentifier", nullable: false, comment: "FK to the being bound. Navigable, so the suffix is FK, not Id."),
                     WikiId = table.Column<Guid>(type: "uniqueidentifier", nullable: false, comment: "Id of the owning root the binding lives in. Deliberately a non-navigable aggregate id (no Wiki navigation): the binding already cascades from its (which is itself owned by the wiki), so adding a second direct Wiki -> Binding cascade would create multiple cascade paths that SQL Server rejects. This scalar is kept purely as a denormalised scope/query key, following the \"plain id to avoid a cycle\" precedent."),
                     ScopeSlugPrefix = table.Column<string>(type: "nvarchar(256)", maxLength: 256, nullable: true, comment: "Optional slug prefix this binding scopes to (e.g. how-to/). Empty when the binding scopes by , or to bind the whole wiki."),
-                    ScopeWikiPageFK = table.Column<Guid>(type: "uniqueidentifier", nullable: true, comment: "Optional FK to a whose subtree this binding scopes to. null means the binding scopes by instead."),
                     SysEndTime = table.Column<DateTime>(type: "datetime2", nullable: false, comment: "Stores the Sys End Time value for the Wiki Template Binding record.")
                         .Annotation("SqlServer:TemporalIsPeriodEndColumn", true),
                     SysStartTime = table.Column<DateTime>(type: "datetime2", nullable: false, comment: "Stores the Sys Start Time value for the Wiki Template Binding record.")
@@ -500,6 +500,12 @@ namespace App.Modules.Wikis.Infrastructure.Migrations
                 columns: new[] { "RecordId", "GrantFK" });
 
             migrationBuilder.CreateIndex(
+                name: "IX_WikiAcl_PrincipalId_PrincipalType",
+                schema: "wikis_wikis",
+                table: "WikiAcls",
+                columns: new[] { "PrincipalId", "PrincipalType" });
+
+            migrationBuilder.CreateIndex(
                 name: "IX_WikiAcl_WikiFK",
                 schema: "wikis_wikis",
                 table: "WikiAcls",
@@ -517,12 +523,6 @@ namespace App.Modules.Wikis.Infrastructure.Migrations
                 table: "WikiAcls",
                 column: "Id",
                 unique: true);
-
-            migrationBuilder.CreateIndex(
-                name: "IX_WikiAcls_PrincipalId_PrincipalType",
-                schema: "wikis_wikis",
-                table: "WikiAcls",
-                columns: new[] { "PrincipalId", "PrincipalType" });
 
             migrationBuilder.CreateIndex(
                 name: "IX_WikiAcls_RecordState",
@@ -581,7 +581,7 @@ namespace App.Modules.Wikis.Infrastructure.Migrations
                 column: "RecordState");
 
             migrationBuilder.CreateIndex(
-                name: "IX_WikiNodeStyles_WikiPageFK_SectionKey",
+                name: "UX_WikiNodeStyle_WikiPageFK_SectionKey",
                 schema: "wikis_wikis",
                 table: "WikiNodeStyles",
                 columns: new[] { "WikiPageFK", "SectionKey" },
@@ -784,6 +784,12 @@ namespace App.Modules.Wikis.Infrastructure.Migrations
                 column: "ScopeWikiPageFK");
 
             migrationBuilder.CreateIndex(
+                name: "IX_WikiTemplateBinding_WikiId_PrecedenceOrder",
+                schema: "wikis_wikis",
+                table: "WikiTemplateBindings",
+                columns: new[] { "WikiId", "PrecedenceOrder" });
+
+            migrationBuilder.CreateIndex(
                 name: "IX_WikiTemplateBindings_Id",
                 schema: "wikis_wikis",
                 table: "WikiTemplateBindings",
@@ -795,12 +801,6 @@ namespace App.Modules.Wikis.Infrastructure.Migrations
                 schema: "wikis_wikis",
                 table: "WikiTemplateBindings",
                 column: "RecordState");
-
-            migrationBuilder.CreateIndex(
-                name: "IX_WikiTemplateBindings_WikiId_PrecedenceOrder",
-                schema: "wikis_wikis",
-                table: "WikiTemplateBindings",
-                columns: new[] { "WikiId", "PrecedenceOrder" });
 
             migrationBuilder.CreateIndex(
                 name: "IX_WikiTemplateBindings_WikiTemplateFK",
@@ -894,7 +894,7 @@ namespace App.Modules.Wikis.Infrastructure.Migrations
                 column: "RecordState");
 
             migrationBuilder.CreateIndex(
-                name: "IX_WikiTemplates_WikiFK_Key",
+                name: "UX_WikiTemplate_WikiFK_Key",
                 schema: "wikis_wikis",
                 table: "WikiTemplates",
                 columns: new[] { "WikiFK", "Key" },
@@ -921,7 +921,7 @@ namespace App.Modules.Wikis.Infrastructure.Migrations
                 column: "RecordState");
 
             migrationBuilder.CreateIndex(
-                name: "IX_WikiTemplateSections_WikiTemplateFK_Key",
+                name: "UX_WikiTemplateSection_WikiTemplateFK_Key",
                 schema: "wikis_wikis",
                 table: "WikiTemplateSections",
                 columns: new[] { "WikiTemplateFK", "Key" },

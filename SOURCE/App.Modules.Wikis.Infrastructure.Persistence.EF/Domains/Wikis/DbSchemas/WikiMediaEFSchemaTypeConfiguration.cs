@@ -72,9 +72,9 @@ namespace App.Modules.Wikis.Infrastructure.Domains.Wikis.Configurations
             builder.DefineInt(x => x.MirrorState, ref order, isRequired: true);
 
             // Phase 6: Exactly one owner.
-            builder.ToTable(t => t.HasCheckConstraint(
-                "CK_WikiMedia_ExactlyOneOwner",
-                "([WikiPageFK] IS NOT NULL AND [WikiFK] IS NULL) OR ([WikiPageFK] IS NULL AND [WikiFK] IS NOT NULL)"));
+            builder.DefineCheckConstraint(
+				"ExactlyOneOwner",
+                "([WikiPageFK] IS NOT NULL AND [WikiFK] IS NULL) OR ([WikiPageFK] IS NULL AND [WikiFK] IS NOT NULL)");
         }
     }
 }

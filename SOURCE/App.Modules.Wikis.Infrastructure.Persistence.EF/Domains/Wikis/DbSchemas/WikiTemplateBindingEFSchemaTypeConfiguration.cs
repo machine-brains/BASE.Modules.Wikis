@@ -43,13 +43,6 @@ namespace App.Modules.Wikis.Infrastructure.Domains.Wikis.Configurations
             builder.DefineIHasEnabled(ref order);
             builder.DefineIHasPrecedenceOrder(ref order);
 
-            // Phase 4: Entity-specific primitives.
-            builder.DefineGuid(x => x.WikiTemplateFK, ref order, isRequired: true);
-            // Non-navigable scope/query key (see remarks): plain Guid to avoid a
-            // second cascade path into this table.
-            builder.DefineGuid(x => x.WikiId, ref order, isRequired: true);
-            builder.DefineString(x => x.ScopeSlugPrefix, ref order, isRequired: false);
-
             // Phase 5: Relationships.
             // Optional page-subtree scope. WikiPage carries no inverse collection
             // of bindings, so use the no-inverse helper; SetNull on delete.
@@ -59,9 +52,15 @@ namespace App.Modules.Wikis.Infrastructure.Domains.Wikis.Configurations
                 ref order,
                 onDelete: DeleteBehavior.SetNull);
 
+            // Phase 4: Entity-specific primitives.
+            builder.DefineGuid(x => x.WikiTemplateFK, ref order, isRequired: true);
+            // Non-navigable scope/query key (see remarks): plain Guid to avoid a
+            // second cascade path into this table.
+            builder.DefineGuid(x => x.WikiId, ref order, isRequired: true);
+            builder.DefineString(x => x.ScopeSlugPrefix, ref order, isRequired: false);
+
             // Phase 6: Indexes.
-            builder.HasIndex(e => new { e.WikiId, e.PrecedenceOrder })
-                .HasDatabaseName("IX_WikiTemplateBindings_WikiId_PrecedenceOrder");
+            builder.DefineIndex(e => new { e.WikiId, e.PrecedenceOrder });
         }
     }
 }

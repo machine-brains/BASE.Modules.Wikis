@@ -45,9 +45,6 @@ namespace App.Modules.Wikis.Infrastructure.Domains.Wikis.Configurations
             builder.DefineIHasTitleAndDescription(ref order);
             builder.DefineIHasEnabled(ref order);
 
-            // Phase 4: Entity-specific primitives.
-            builder.DefineString(x => x.ContentFormatKey, ref order, isRequired: true);
-
             // Phase 5: Relationships.
             // Owning wiki root. Restrict (not Cascade) so we do not create a
             // second cascade path Wiki -> Template -> Sections/Bindings.
@@ -71,11 +68,12 @@ namespace App.Modules.Wikis.Infrastructure.Domains.Wikis.Configurations
                 b => b.WikiTemplateFK,
                 onDelete: DeleteBehavior.Cascade);
 
+            // Phase 4: Entity-specific primitives.
+            builder.DefineString(x => x.ContentFormatKey, ref order, isRequired: true);
+
             // Phase 6: Indexes.
             // Template key is unique within a wiki root.
-            builder.HasIndex(e => new { e.WikiFK, e.Key })
-                .IsUnique()
-                .HasDatabaseName("IX_WikiTemplates_WikiFK_Key");
+            builder.DefineIndex(e => new { e.WikiFK, e.Key }, isUnique: true);
         }
     }
 }

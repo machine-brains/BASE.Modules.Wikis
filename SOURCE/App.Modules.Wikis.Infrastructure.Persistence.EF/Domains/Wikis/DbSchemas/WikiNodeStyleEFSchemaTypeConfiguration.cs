@@ -25,20 +25,19 @@ namespace App.Modules.Wikis.Infrastructure.Domains.Wikis.Configurations
 
             builder.DefineDefaultEntityBase(ref order);
 
-            builder.DefineGuid(x => x.WikiPageFK, ref order, isRequired: true);
-            builder.DefineString(x => x.SectionKey, ref order, isRequired: false);
-            builder.DefineString(x => x.BackgroundMediaName, ref order, isRequired: true);
-            builder.DefineInt(x => x.OverlayOpacityMode, ref order, isRequired: true);
-            builder.DefineInt(x => x.ContrastMode, ref order, isRequired: true);
-
             builder.DefineRequiredReferenceWithConfiguredFK<WikiNodeStyle, WikiPage>(
                 x => x.Page!,
                 x => x.WikiPageFK,
                 ref order,
                 onDelete: DeleteBehavior.Cascade);
 
-            builder.HasIndex(e => new { e.WikiPageFK, e.SectionKey })
-                .IsUnique();
+            builder.DefineGuid(x => x.WikiPageFK, ref order, isRequired: true);
+            builder.DefineString(x => x.SectionKey, ref order, isRequired: false);
+            builder.DefineString(x => x.BackgroundMediaName, ref order, isRequired: true);
+            builder.DefineInt(x => x.OverlayOpacityMode, ref order, isRequired: true);
+            builder.DefineInt(x => x.ContrastMode, ref order, isRequired: true);
+
+            builder.DefineIndex(e => new { e.WikiPageFK, e.SectionKey }, isUnique: true);
         }
     }
 }
