@@ -38,19 +38,19 @@ namespace Tests.Modules.Wikis.Static.Application
             return new WikiPage { Id = Guid.NewGuid(), WikiFK = this._wikiId, Path = path, Slug = path, Title = path, Enabled = true };
         }
 
-        private WikiAcl WikiGrant(Guid user, PrincipalType type = PrincipalType.User)
+        private WikiAcl WikiGrant(Guid user, PrincipalType type = PrincipalType.Persona)
         {
             return new WikiAcl { Id = Guid.NewGuid(), WikiFK = this._wikiId, PrincipalId = user, PrincipalType = (int)type, PermissionKey = Author };
         }
 
         private WikiAcl NamespaceGrant(string prefix, Guid user)
         {
-            return new WikiAcl { Id = Guid.NewGuid(), WikiFK = this._wikiId, PathPrefix = prefix, PrincipalId = user, PrincipalType = (int)PrincipalType.User, PermissionKey = Author };
+            return new WikiAcl { Id = Guid.NewGuid(), WikiFK = this._wikiId, PathPrefix = prefix, PrincipalId = user, PrincipalType = (int)PrincipalType.Persona, PermissionKey = Author };
         }
 
         private static WikiAcl PageGrant(WikiPage page, Guid user)
         {
-            return new WikiAcl { Id = Guid.NewGuid(), WikiPageFK = page.Id, PrincipalId = user, PrincipalType = (int)PrincipalType.User, PermissionKey = Author };
+            return new WikiAcl { Id = Guid.NewGuid(), WikiPageFK = page.Id, PrincipalId = user, PrincipalType = (int)PrincipalType.Persona, PermissionKey = Author };
         }
 
         private WikiAccessAuthorizationService Build(
@@ -233,9 +233,9 @@ namespace Tests.Modules.Wikis.Static.Application
 
             List<WikiAcl> grants = new List<WikiAcl>
             {
-                new WikiAcl { WikiPageFK = Guid.NewGuid(), PrincipalId = this._caller, PrincipalType = (int)PrincipalType.User, PermissionKey = Author },
-                new WikiAcl { WikiFK = wikiWithOnlyANamespaceGrant, PathPrefix = "docs", PrincipalId = this._caller, PrincipalType = (int)PrincipalType.User, PermissionKey = Author },
-                new WikiAcl { WikiFK = wikiWithAWholeWikiGrant, PrincipalId = this._caller, PrincipalType = (int)PrincipalType.User, PermissionKey = Author },
+                new WikiAcl { WikiPageFK = Guid.NewGuid(), PrincipalId = this._caller, PrincipalType = (int)PrincipalType.Persona, PermissionKey = Author },
+                new WikiAcl { WikiFK = wikiWithOnlyANamespaceGrant, PathPrefix = "docs", PrincipalId = this._caller, PrincipalType = (int)PrincipalType.Persona, PermissionKey = Author },
+                new WikiAcl { WikiFK = wikiWithAWholeWikiGrant, PrincipalId = this._caller, PrincipalType = (int)PrincipalType.Persona, PermissionKey = Author },
             };
 
             IReadOnlyDictionary<Guid, bool> permissions = await this.Build(Array.Empty<WikiPage>(), grants).IsWikisPermittedAsync(

@@ -1,3 +1,4 @@
+using App.Modules.Sys.Shared.Domains.Access.Services;
 using App.Modules.Sys.Application.Domains.Users.Context.Services;
 using App.Modules.Sys.Shared.Domains.AccessControl.Constants;
 using App.Modules.Wikis.Domain.Domains.Wikis.Constants;
@@ -17,14 +18,13 @@ namespace App.Modules.Wikis.Application.Domains.Wikis.Services.Implementations
     /// </remarks>
     internal sealed class PrincipalWikiSubjectAuthority : IWikiSubjectAuthority
     {
-        private readonly IUserContextService _userContextService;
+        private readonly IAccessCaller _caller;
 
-        public PrincipalWikiSubjectAuthority(IUserContextService userContextService)
+        public PrincipalWikiSubjectAuthority(IAccessCaller caller)
         {
-            this._userContextService = userContextService ?? throw new ArgumentNullException(nameof(userContextService));
+            this._caller = caller ?? throw new ArgumentNullException(nameof(caller));
         }
 
-        /// <inheritdoc />
         public WikiSubjectKind Kind => WikiSubjectKind.Principal;
 
         /// <inheritdoc />
@@ -47,9 +47,10 @@ namespace App.Modules.Wikis.Application.Domains.Wikis.Services.Implementations
 
         private bool IsSelf(Guid subjectId)
         {
-            return this._userContextService.IsAuthenticated
+            // A principal is a Persona, never a login id.
+            return this._caller.IsAuthenticated
                 && subjectId != Guid.Empty
-                && subjectId == this._userContextService.CurrentUserId;
+                && subjectId == this._caller.PersonaId;
         }
     }
 }

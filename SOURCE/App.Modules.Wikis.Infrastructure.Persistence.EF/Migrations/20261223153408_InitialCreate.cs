@@ -24,7 +24,7 @@ namespace App.Modules.Wikis.Infrastructure.Migrations
                 {
                     GrantFK = table.Column<Guid>(type: "uniqueidentifier", nullable: false, comment: "The grant this row was worked out from."),
                     RecordId = table.Column<Guid>(type: "uniqueidentifier", nullable: false, comment: "The shared record."),
-                    AudiencePrincipalFK = table.Column<Guid>(type: "uniqueidentifier", nullable: false, comment: "Who it is shared to: a person, a work identity or a group node."),
+                    AudiencePrincipalFK = table.Column<Guid>(type: "uniqueidentifier", nullable: false, comment: "Who it is shared to: a person, an organisation membership or a group node."),
                     ReachFK = table.Column<Guid>(type: "uniqueidentifier", nullable: false, comment: "How widely the audience reaches (the reference row of the access reach: individual, members, within, members and guests)."),
                     RecordTypeKey = table.Column<string>(type: "nvarchar(256)", maxLength: 256, nullable: false, comment: "The registered record type of the shared record, as it appears in a stored permission key."),
                     RoleDefinitionFK = table.Column<Guid>(type: "uniqueidentifier", nullable: false, comment: "The record role whose actions the share allows; a group share carries the viewing role until each member accepts more."),

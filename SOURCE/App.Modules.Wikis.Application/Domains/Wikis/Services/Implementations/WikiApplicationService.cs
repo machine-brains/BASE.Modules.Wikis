@@ -214,7 +214,7 @@ namespace App.Modules.Wikis.Application.Domains.Wikis.Services.Implementations
                             {
                                 WikiFK = wiki.Id,
                                 PrincipalId = this._userContextService.CurrentUserId,
-                                PrincipalType = (int)PrincipalType.User,
+                                PrincipalType = (int)PrincipalType.Persona,
                                 PermissionKey = permissionKey,
                             },
                             cancellationToken)

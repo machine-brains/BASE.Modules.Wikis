@@ -304,7 +304,7 @@ namespace App.Modules.Wikis.Application.Domains.Wikis.Services.Implementations
 
             if (context.UserId.HasValue)
             {
-                held.Add(((int)PrincipalType.User, context.UserId.Value));
+                held.Add(((int)PrincipalType.Persona, context.UserId.Value));
             }
 
             foreach (Guid groupId in context.GroupIds)
