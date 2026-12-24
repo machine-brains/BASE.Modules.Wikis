@@ -1,3 +1,4 @@
+using App.Modules.Sys.Shared.Domains.Access.Declarations;
 using App.Modules.Sys.Shared.Domains.Persistence.Models;
 using App.Modules.Sys.Shared.Domains.Persistence.Models.Implementations.Base;
 
@@ -52,6 +53,7 @@ namespace App.Modules.Wikis.Domain.Domains.Wikis.Entities.Implementations
         /// The identifier of the principal the grant is issued to. Interpreted
         /// together with <see cref="PrincipalType"/>.
         /// </summary>
+        [PersonLink(PersonLinkFate.Kept, "Held by whoever this record now stands for.", OnMerge = PersonLinkOnMerge.Move)]
         public Guid PrincipalId { get; set; }
 
         /// <summary>
