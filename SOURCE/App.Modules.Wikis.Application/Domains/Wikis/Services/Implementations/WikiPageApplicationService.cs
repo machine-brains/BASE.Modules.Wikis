@@ -1,5 +1,6 @@
 using App.Modules.Sys.Application.Base;
 using App.Modules.Sys.Infrastructure.Services;
+using App.Modules.Sys.Shared.Domains.Access.Services;
 using App.Modules.Sys.Shared.Domains.Diagnostics;
 using App.Modules.Sys.Shared.Domains.Persistence.Repositories;
 using App.Modules.Sys.Substrate.Domains.Models.Enums;
@@ -49,6 +50,7 @@ namespace App.Modules.Wikis.Application.Domains.Wikis.Services.Implementations
         private readonly IWikiPageDraftRepository _draftRepository;
         private readonly WikiConfigurationsGroup _configuration;
         private readonly IWikiAccessAuthorizationService _accessAuthorizationService;
+        private readonly IMembershipNameReader? _names;
 
         public WikiPageApplicationService(
             ICrustStateRepository<WikiPage> repository,
@@ -58,7 +60,8 @@ namespace App.Modules.Wikis.Application.Domains.Wikis.Services.Implementations
             WikiConfigurationsGroup configuration,
             IWikiAccessAuthorizationService accessAuthorizationService,
             IObjectMappingService mapper,
-            IAppLogger logger)
+            IAppLogger logger,
+            IMembershipNameReader? names = null)
             : base(repository, mapper, logger)
         {
             this._pageRepository = pageRepository ?? throw new ArgumentNullException(nameof(pageRepository));
@@ -67,6 +70,7 @@ namespace App.Modules.Wikis.Application.Domains.Wikis.Services.Implementations
             this._configuration = configuration ?? throw new ArgumentNullException(nameof(configuration));
             this._accessAuthorizationService = accessAuthorizationService
                 ?? throw new ArgumentNullException(nameof(accessAuthorizationService));
+            this._names = names;
         }
 
         /// <inheritdoc />
@@ -428,8 +432,25 @@ namespace App.Modules.Wikis.Application.Domains.Wikis.Services.Implementations
             IReadOnlyList<WikiPageHistoryEntry> entries = await this._pageRepository
                 .ListHistoryAsync(pageId, cancellationToken)
                 .ConfigureAwait(false);
+            List<Guid> authors = entries
+                .Select(entry => Guid.TryParse(entry.ModifiedByPrincipalId, out Guid author) ? author : Guid.Empty)
+                .Where(author => author != Guid.Empty)
+                .Distinct()
+                .ToList();
+            IReadOnlyDictionary<Guid, string> names = this._names is null || authors.Count == 0
+                ? new Dictionary<Guid, string>()
+                : await this._names.NamesAsync(authors, null, cancellationToken).ConfigureAwait(false);
             return entries
-                .Select(entry => this.ObjectMappingService.Map<WikiPageHistoryEntry, WikiPageHistoryEntryDto>(entry))
+                .Select(entry =>
+                {
+                    WikiPageHistoryEntryDto dto = this.ObjectMappingService.Map<WikiPageHistoryEntry, WikiPageHistoryEntryDto>(entry);
+                    if (Guid.TryParse(entry.ModifiedByPrincipalId, out Guid author))
+                    {
+                        dto.ModifiedByName = names.GetValueOrDefault(author) ?? "Former member";
+                    }
+
+                    return dto;
+                })
                 .ToArray();
         }
 

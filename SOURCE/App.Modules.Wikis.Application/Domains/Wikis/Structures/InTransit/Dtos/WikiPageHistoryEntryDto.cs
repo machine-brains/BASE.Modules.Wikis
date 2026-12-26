@@ -36,7 +36,7 @@ namespace App.Modules.Wikis.Application.Domains.Wikis.Structures.InTransit.Dtos
         /// <summary>The page's publishing state in this state.</summary>
         public RecordLifecycleState LifecycleState { get; set; }
 
-        /// <summary>The principal who made the change, when recorded.</summary>
-        public string ModifiedByPrincipalId { get; set; } = string.Empty;
+        /// <summary>The name of whoever made the change, when recorded; their id is never given out.</summary>
+        public string ModifiedByName { get; set; } = string.Empty;
     }
 }

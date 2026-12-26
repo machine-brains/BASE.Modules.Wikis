@@ -20,7 +20,8 @@ namespace App.Modules.Wikis.Application.Domains.Wikis.Maps
                 .MapFrom(dest => dest.ContentFormatKey, src => src.ContentFormatKey)
                 .MapFrom(dest => dest.ContentHash, src => src.ContentHash)
                 .MapFrom(dest => dest.LifecycleState, src => src.LifecycleState)
-                .MapFrom(dest => dest.ModifiedByPrincipalId, src => src.ModifiedByPrincipalId);
+                // Filled by the service from the membership rules; the stored id stays on the server.
+                .Ignore(dest => dest.ModifiedByName);
         }
     }
 }
